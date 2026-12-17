@@ -51,6 +51,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const res = await next();
   res.headers.set("X-Frame-Options", "DENY");
   res.headers.set("X-Content-Type-Options", "nosniff");
-  res.headers.set("Referrer-Policy", "no-referrer");
+  // same-origin, not no-referrer: with no-referrer Chrome sends "Origin: null" on form posts.
+  res.headers.set("Referrer-Policy", "same-origin");
   return res;
 });
