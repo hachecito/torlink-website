@@ -133,7 +133,7 @@ option { background: #1a1823; }
 }
 
 /* ---------- empty state ---------- */
-.hero { padding-top: 14vh; }
+.hero { padding-top: 14vh; margin-bottom: 32px; }
 .hero-title { font-size: var(--fs-display); line-height: 1.05; font-weight: 650; letter-spacing: -0.03em; margin-bottom: 8px; }
 
 /* ---------- results ---------- */
