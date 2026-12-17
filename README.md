@@ -18,6 +18,7 @@ Interfaz web para [torlink](https://github.com/baairon/torlink): busca torrents,
 - Busca en varias fuentes a la vez y permite ordenar por seeds, tamaño, fecha, nombre o fuente, y filtrar al instante.
 - Descarga en el servidor (tu PC o un VPS), con progreso en vivo, pausa, reanudación y cancelación.
 - Entrega los archivos terminados por HTTP con soporte de `Range`, así que puedes reproducirlos o descargarlos desde el navegador.
+- Descarga una carpeta completa como un único `.zip` (sin comprimir, con tamaño total conocido y soporte para más de 4 GB), o un archivo suelto.
 - El borrado es siempre manual, con opción de deshacer durante unos segundos.
 - Un solo usuario: contraseña, cookie de sesión firmada y límite de intentos de acceso.
 

@@ -47,4 +47,5 @@ export const controlApi = (id: string, action: string) => post("/api/control", {
 export const downloadsApi = () => call<{ downloads: Item[]; seeds: Seed[] }>("/api/downloads");
 
 export const filePath = (segs: string[]) => "/api/files/" + segs.map(encodeURIComponent).join("/");
+export const zipPath = (segs: string[]) => "/api/zip/" + segs.map(encodeURIComponent).join("/");
 export const listApi = (segs: string[]) => call<{ entries?: Entry[]; file?: boolean }>(filePath(segs) + "/?ls=1");

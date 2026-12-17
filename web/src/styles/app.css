@@ -266,3 +266,5 @@ html [data-sileo-viewport] {
 }
 @media (prefers-reduced-transparency: reduce) { .topbar { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg); } }
 @media (prefers-contrast: more) { :root { --line: rgba(255, 255, 255, 0.35); --text-2: #c4c3d2; } }
+
+a.btn { text-decoration: none; }

@@ -4,6 +4,7 @@ import { fmtBytes } from "./format";
 import { FileTree } from "./FileTree";
 import { Button } from "./Button";
 import { GlowProgress } from "./Progress";
+import { zipPath } from "./api";
 
 const STATUS: Record<string, string> = {
   downloading: "Descargando", paused: "En pausa", queued: "En cola", seeding: "Compartiendo", stopped: "Detenido", checking: "Comprobando",
@@ -82,6 +83,7 @@ export function Drawer({ active, seeds, pending, onControl, onDelete, onUndo, op
                   <Button size="sm" onClick={() => onUndo(s.id)}>Deshacer</Button>
                 ) : (
                   <>
+                    <a className="btn btn-tonal btn-sm" href={zipPath([s.name])} download>Descargar todo</a>
                     <Button size="sm" onClick={() => toggle(s.id)} aria-expanded={expanded.has(s.id)}>Archivos</Button>
                     <Button size="sm" onClick={() => onControl(s.id, seeding ? "stop-seed" : "start-seed")}>
                       {seeding ? "Dejar de compartir" : "Compartir"}
