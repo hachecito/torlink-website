@@ -1,0 +1,100 @@
+import { useState } from "react";
+import { type Item, type Seed } from "./api";
+import { fmtBytes } from "./format";
+import { FileTree } from "./FileTree";
+import { Button } from "./Button";
+import { GlowProgress } from "./Progress";
+
+const STATUS: Record<string, string> = {
+  downloading: "Descargando", paused: "En pausa", queued: "En cola", seeding: "Compartiendo", stopped: "Detenido", checking: "Comprobando",
+};
+const statusLabel = (s: string) => STATUS[s] ?? s;
+
+type Props = {
+  active: Item[];
+  seeds: Seed[];
+  pending: Set<string>;
+  onControl: (id: string, action: string) => void;
+  onDelete: (id: string, name: string) => void;
+  onUndo: (id: string) => void;
+  open: boolean;
+  onClose: () => void;
+  error: string | null;
+};
+
+export function Drawer({ active, seeds, pending, onControl, onDelete, onUndo, open, onClose, error }: Props) {
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const toggle = (id: string) =>
+    setExpanded((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+
+  return (
+    <aside className={"drawer" + (open ? " open" : "")} aria-label="Descargas">
+      <header className="drawer-head">
+        <h2>Descargas</h2>
+        <Button variant="ghost" size="sm" className="sheet-close" onClick={onClose}>Cerrar</Button>
+      </header>
+      {error && <div className="notice">{error}</div>}
+
+      <section>
+        <h3>En curso <span className="count">{active.length}</span></h3>
+        {active.length === 0 && <p className="muted small">Nada descargando. Busca algo y pulsa Descargar.</p>}
+        {active.map((it) => {
+          const pct = Math.max(0, Math.min(100, Math.round(it.progress ?? 0))); // API already reports 0-100
+          const gone = pending.has(it.id);
+          return (
+            <div className={"item" + (gone ? " pending" : "")} key={it.id}>
+              <div className="name">{it.name}</div>
+              <div className="meta">
+                <span>{statusLabel(it.status)}</span><span>{fmtBytes(it.speed)}/s</span><span>{it.peers} peers</span>
+              </div>
+              <GlowProgress pct={pct} />
+              <div className="actions">
+                {gone ? (
+                  <Button size="sm" onClick={() => onUndo(it.id)}>Deshacer</Button>
+                ) : (
+                  <>
+                    {it.status === "paused"
+                      ? <Button size="sm" onClick={() => onControl(it.id, "resume")}>Reanudar</Button>
+                      : <Button size="sm" onClick={() => onControl(it.id, "pause")}>Pausar</Button>}
+                    <Button size="sm" danger onClick={() => onDelete(it.id, it.name)}>Cancelar</Button>
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      <section>
+        <h3>En el servidor <span className="count">{seeds.length}</span></h3>
+        {seeds.length === 0 && <p className="muted small">Aquí aparecen las descargas terminadas.</p>}
+        {seeds.map((s) => {
+          const gone = pending.has(s.id);
+          const seeding = s.status === "seeding";
+          return (
+            <div className={"item" + (gone ? " pending" : "")} key={s.id}>
+              <div className="name">{s.name}</div>
+              <div className="meta">
+                <span>{statusLabel(s.status)}</span><span>{s.peers} peers</span><span>Subido {fmtBytes(s.uploaded)}</span>
+              </div>
+              <div className="actions">
+                {gone ? (
+                  <Button size="sm" onClick={() => onUndo(s.id)}>Deshacer</Button>
+                ) : (
+                  <>
+                    <Button size="sm" onClick={() => toggle(s.id)} aria-expanded={expanded.has(s.id)}>Archivos</Button>
+                    <Button size="sm" onClick={() => onControl(s.id, seeding ? "stop-seed" : "start-seed")}>
+                      {seeding ? "Dejar de compartir" : "Compartir"}
+                    </Button>
+                    <Button size="sm" danger onClick={() => onDelete(s.id, s.name)}>Borrar</Button>
+                  </>
+                )}
+              </div>
+              {expanded.has(s.id) && !gone && <div className="files"><FileTree segs={[s.name]} rootName={s.name} /></div>}
+            </div>
+          );
+        })}
+      </section>
+    </aside>
+  );
+}

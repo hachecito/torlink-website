@@ -1,0 +1,26 @@
+{
+  "name": "torlink-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "start": "node dist/server/entry.mjs",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.2.1",
+    "@astrojs/react": "^7.1.10",
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "astro": "^7.5.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sileo": "^0.1.6"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  }
+}

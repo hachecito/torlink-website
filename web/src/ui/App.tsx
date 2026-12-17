@@ -1,0 +1,281 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Toaster, sileo } from "sileo";
+import {
+  addApi, controlApi, downloadsApi, searchApi, sourceLabel,
+  type Item, type Result, type Seed,
+} from "./api";
+import { SORTS, sortResults, type Dir, type SortKey } from "./sort";
+import { ResultRow } from "./Results";
+import { Drawer } from "./Drawer";
+import { Button } from "./Button";
+import { Icon } from "./Icons";
+
+const CATEGORIES = [
+  { v: "", l: "Todo" }, { v: "movies", l: "Películas" }, { v: "tv", l: "Series" },
+  { v: "anime", l: "Anime" }, { v: "games", l: "Juegos" },
+];
+// Delete is deferred this long so the toast's Undo is real; closing the tab inside the window deletes nothing.
+const UNDO_MS = 8000;
+
+const msg = (e: unknown) => (e instanceof Error ? e.message : "error desconocido");
+
+export default function App() {
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
+  const [results, setResults] = useState<Result[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [filter, setFilter] = useState("");
+  const [sourceOff, setSourceOff] = useState<Set<string>>(new Set());
+  const [sortKey, setSortKey] = useState<SortKey>("seeders");
+  const [dir, setDir] = useState<Dir>("desc");
+  const [adding, setAdding] = useState<Set<string>>(new Set());
+
+  const [active, setActive] = useState<Item[]>([]);
+  const [seeds, setSeeds] = useState<Seed[]>([]);
+  const [pending, setPending] = useState<Set<string>>(new Set());
+  const [offline, setOffline] = useState<string | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const [wide, setWide] = useState(true);
+
+  const searchRef = useRef<HTMLInputElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const timers = useRef(new Map<string, { t: ReturnType<typeof setTimeout>; toast: string }>());
+  const prevActive = useRef<Map<string, string> | null>(null);
+
+  // ---- downloads polling ----
+  const refresh = useCallback(async () => {
+    try {
+      const d = await downloadsApi();
+      setActive(d.downloads);
+      setSeeds(d.seeds);
+      setOffline(null);
+      // A download that moved to the server list since the last poll just finished.
+      const prev = prevActive.current;
+      if (prev) {
+        for (const s of d.seeds) {
+          if (prev.has(s.id)) sileo.success({ title: "Descarga completa", description: s.name, duration: 6000 });
+        }
+      }
+      prevActive.current = new Map(d.downloads.map((i) => [i.id, i.name]));
+    } catch (e) {
+      setOffline(msg(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const t = setInterval(() => document.visibilityState === "visible" && void refresh(), 3000);
+    return () => clearInterval(t);
+  }, [refresh]);
+
+  // Toasts sit at the bottom on desktop (the top is the search bar) and at the top on phones (the bottom has the sheet).
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 961px)");
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+
+  // "/" focuses the search box
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(t.tagName)) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // ---- actions ----
+  const add = useCallback(async (magnet: string, name: string, key: string) => {
+    setAdding((s) => new Set(s).add(key));
+    try {
+      const r = await addApi(magnet);
+      if (r.outcome === "added") sileo.success({ title: "Descarga añadida", description: name, duration: 4000 });
+      else sileo.info({ title: "Ya estaba en la lista", description: name, duration: 4000 });
+      void refresh();
+    } catch (e) {
+      sileo.error({ title: "No se pudo añadir", description: msg(e) });
+    } finally {
+      setAdding((s) => { const n = new Set(s); n.delete(key); return n; });
+    }
+  }, [refresh]);
+
+  const control = useCallback(async (id: string, action: string) => {
+    try { await controlApi(id, action); } catch (e) { sileo.error({ title: "Acción fallida", description: msg(e) }); }
+    void refresh();
+  }, [refresh]);
+
+  const undo = useCallback((id: string) => {
+    const p = timers.current.get(id);
+    if (!p) return;
+    clearTimeout(p.t);
+    sileo.dismiss(p.toast);
+    timers.current.delete(id);
+    setPending((s) => { const n = new Set(s); n.delete(id); return n; });
+  }, []);
+
+  const del = useCallback((id: string, name: string) => {
+    if (timers.current.has(id)) return;
+    const toast = sileo.warning({
+      title: "Se borrará del servidor",
+      description: name,
+      duration: UNDO_MS,
+      autopilot: { expand: 100, collapse: UNDO_MS },
+      button: { title: "Deshacer", onClick: () => undo(id) },
+    });
+    const t = setTimeout(async () => {
+      timers.current.delete(id);
+      try {
+        await controlApi(id, "delete");
+        sileo.success({ title: "Borrado", description: name, duration: 3500 });
+      } catch (e) {
+        sileo.error({ title: "No se pudo borrar", description: msg(e) });
+      }
+      setPending((s) => { const n = new Set(s); n.delete(id); return n; });
+      void refresh();
+    }, UNDO_MS);
+    timers.current.set(id, { t, toast });
+    setPending((s) => new Set(s).add(id));
+  }, [refresh, undo]);
+
+  const runSearch = useCallback(async (e?: FormEvent) => {
+    e?.preventDefault();
+    const q = query.trim();
+    if (!q) return;
+    if (/^magnet:\?/i.test(q) || /^[0-9a-f]{40}$/i.test(q)) {
+      void add(q, "magnet pegado", "paste");
+      setQuery("");
+      return;
+    }
+    if (q.length < 2) return;
+    abortRef.current?.abort(); // a newer search replaces the old one (the server kills its child too)
+    const ctl = new AbortController();
+    abortRef.current = ctl;
+    setSearching(true);
+    try {
+      const d = await searchApi(q, category, ctl.signal);
+      setResults(d.results);
+      setSourceOff(new Set());
+      setFilter("");
+      const failed = Object.entries(d.sources).filter(([, s]) => !s.ok).map(([k]) => sourceLabel(k));
+      if (failed.length) sileo.warning({ title: "Fuentes sin respuesta", description: [...new Set(failed)].join(", "), duration: 4500 });
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") sileo.error({ title: "La búsqueda falló", description: msg(err) });
+      else return;
+    }
+    setSearching(false);
+  }, [query, category, add]);
+
+  // ---- derived list: instant, client-side ----
+  const sources = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of results ?? []) m.set(r.source, (m.get(r.source) ?? 0) + 1);
+    return [...m.entries()];
+  }, [results]);
+
+  const shown = useMemo(() => {
+    const f = filter.trim().toLowerCase();
+    const base = (results ?? []).filter((r) => !sourceOff.has(r.source) && (!f || r.name.toLowerCase().includes(f)));
+    return sortResults(base, sortKey, dir);
+  }, [results, filter, sourceOff, sortKey, dir]);
+
+  const flipSort = (k: SortKey) => {
+    if (k === sortKey) setDir(dir === "desc" ? "asc" : "desc");
+    else { setSortKey(k); setDir(k === "name" || k === "source" ? "asc" : "desc"); }
+  };
+
+  return (
+    <div className="shell">
+      <Toaster position={wide ? "bottom-center" : "top-center"} theme="light" offset={{ top: 16, bottom: 20 }} options={{ fill: "#232326", roundness: 20 }} />
+
+      <header className="topbar"><div className="topbar-in">
+        <h1 className="brand">torlink</h1>
+        <form className="search" onSubmit={runSearch} role="search">
+          <div className="field">
+            <span className="field-icon"><Icon name="search" /></span>
+            <input
+              ref={searchRef}
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); }}
+              placeholder="Buscar o pegar un magnet   ( / )"
+              autoComplete="off"
+              aria-label="Buscar"
+            />
+            <button type="button" className={"clear" + (query ? " show" : "")} aria-label="Borrar búsqueda" tabIndex={query ? 0 : -1}
+              onClick={() => { setQuery(""); searchRef.current?.focus(); }}>
+              <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+            </button>
+          </div>
+          <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Categoría">
+            {CATEGORIES.map((c) => <option key={c.v} value={c.v}>{c.l}</option>)}
+          </select>
+          <Button type="submit" variant="primary" disabled={searching}>{searching ? "Buscando…" : "Buscar"}</Button>
+        </form>
+        <form method="post" action="/api/logout"><Button type="submit" variant="ghost">Salir</Button></form>
+        </div></header>
+
+      <div className="layout">
+        <main className="main">
+          {results === null && !searching && (
+            <div className="hero">
+              <p className="hero-title">¿Qué quieres bajar?</p>
+              <p className="muted">Busca arriba, o pega un magnet o infohash y pulsa Enter.</p>
+            </div>
+          )}
+
+          {results !== null && (
+            <>
+              <div className="toolbar">
+                <div className="seg" role="group" aria-label="Ordenar por">
+                  {SORTS.map((s) => (
+                    <button key={s.key} type="button" className={s.key === sortKey ? "on" : ""} onClick={() => flipSort(s.key)}
+                      aria-pressed={s.key === sortKey}>
+                      {s.label}{s.key === sortKey ? (dir === "desc" ? " ↓" : " ↑") : ""}
+                    </button>
+                  ))}
+                </div>
+                <input className="filter" type="text" value={filter} onChange={(e) => setFilter(e.target.value)}
+                  placeholder="Filtrar resultados…" aria-label="Filtrar resultados" />
+              </div>
+              {sources.length > 1 && (
+                <div className="chips" role="group" aria-label="Fuentes">
+                  {sources.map(([id, n]) => (
+                    <button key={id} type="button" className={"chip-btn" + (sourceOff.has(id) ? "" : " on")} aria-pressed={!sourceOff.has(id)}
+                      onClick={() => setSourceOff((s) => { const x = new Set(s); x.has(id) ? x.delete(id) : x.add(id); return x; })}>
+                      {sourceLabel(id)} <span className="muted">{n}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="muted small count-line">{shown.length} de {results.length} resultados</p>
+              {shown.length === 0 ? (
+                <p className="muted">Sin resultados. Prueba con otra búsqueda o quita los filtros.</p>
+              ) : (
+                <ul className="results">
+                  {shown.map((r) => (
+                    <ResultRow key={r.infoHash + r.source} r={r} busy={adding.has(r.infoHash)} onAdd={(x) => add(x.magnet, x.name, x.infoHash)} />
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </main>
+
+        <Drawer active={active} seeds={seeds} pending={pending} onControl={control} onDelete={del} onUndo={undo}
+          open={sheet} onClose={() => setSheet(false)} error={offline} />
+      </div>
+
+      <Button variant="primary" className="fab" onClick={() => setSheet(true)}>
+        Descargas <span className="count">{active.length + seeds.length}</span>
+      </Button>
+      {sheet && <div className="scrim" onClick={() => setSheet(false)} />}
+    </div>
+  );
+}

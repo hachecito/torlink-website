@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.DS_Store
+package-lock.json
+!nix/package-lock.json
+
+# local
+.env
+web/dist/
+web/.astro/
+web/node_modules/
+.claude/

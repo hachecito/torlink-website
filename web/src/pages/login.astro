@@ -1,0 +1,22 @@
+---
+import "../styles/app.css";
+const e = Astro.url.searchParams.get("e");
+---
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="dark" />
+    <title>torlink · acceso</title>
+  </head>
+  <body>
+    <form class="login" method="post" action="/api/login">
+      <h1>torlink</h1>
+      <input type="password" name="password" placeholder="Contraseña" autocomplete="current-password" required autofocus />
+      <button class="btn btn-primary btn-block" type="submit">Entrar</button>
+      {e === "bad" && <div class="err" role="alert">Contraseña incorrecta.</div>}
+      {e === "wait" && <div class="err" role="alert">Demasiados intentos. Espera 15 minutos.</div>}
+    </form>
+  </body>
+</html>

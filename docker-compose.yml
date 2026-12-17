@@ -1,0 +1,51 @@
+# Only the web UI (login required) is published. The torlink API and the file
+# server live on the internal network and require tokens.
+x-torlink: &torlink
+  build: .
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+services:
+  api:
+    <<: *torlink
+    command: ["node", "dist/cli.cjs", "serve", "--host", "0.0.0.0", "--port", "9161", "--to", "/downloads"]
+    environment:
+      TORLINK_API_TOKEN: ${API_TOKEN:?set API_TOKEN in .env}
+      TORLINK_PEER_PORT: ${PEER_PORT:-51413}
+      TORLINK_DHT_PORT: ${PEER_PORT:-51413}
+    ports:
+      # Peers need to reach you; without this you only get outbound connections.
+      - "${PEER_PORT:-51413}:${PEER_PORT:-51413}/tcp"
+      - "${PEER_PORT:-51413}:${PEER_PORT:-51413}/udp"
+    volumes:
+      - ${HOST_DOWNLOAD_DIR:?set HOST_DOWNLOAD_DIR in .env}:/downloads
+      - state:/state
+
+  files:
+    <<: *torlink
+    command: ["node", "dist/cli.cjs", "files", "--host", "0.0.0.0", "--port", "9162", "--dir", "/downloads"]
+    environment:
+      TORLINK_FILES_TOKEN: ${FILES_TOKEN:?set FILES_TOKEN in .env}
+    volumes:
+      - ${HOST_DOWNLOAD_DIR}:/downloads:ro
+
+  web:
+    <<: *torlink
+    environment:
+      UI_PASSWORD: ${UI_PASSWORD:?set UI_PASSWORD in .env}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+      TORLINK_API_URL: http://api:9161
+      TORLINK_API_TOKEN: ${API_TOKEN}
+      TORLINK_FILES_URL: http://files:9162
+      TORLINK_FILES_TOKEN: ${FILES_TOKEN}
+      HOST: 0.0.0.0
+      PORT: "8787"
+    ports:
+      # 127.0.0.1 on your own PC. On the VPS use its Tailscale/LAN address.
+      - "${UI_BIND:-127.0.0.1}:${UI_PORT:-8787}:8787"
+    depends_on: [api, files]
+
+volumes:
+  state:
