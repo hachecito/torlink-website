@@ -26,7 +26,7 @@ Interfaz web para [torlink](https://github.com/baairon/torlink): busca torrents,
 - Chip **Ocultar sin seeds**, activo por defecto, que nunca oculta las fuentes que no publican seeds (como FitGirl).
 - El logo y el nombre llevan siempre al inicio y limpian la búsqueda.
 - Busca en varias fuentes a la vez y permite ordenar por seeds, tamaño, fecha, nombre o fuente, y filtrar al instante.
-- Descarga en el servidor (tu PC o un VPS), con progreso en vivo, pausa, reanudación y cancelación.
+- Descarga en el servidor (tu PC o un VPS), con progreso en vivo, pausa, reanudación y cancelación. Si prefieres no pasar por el servidor, el botón **En mi PC** de cada resultado abre el enlace magnet en el programa de torrents de tu ordenador.
 - Entrega los archivos terminados por HTTP con soporte de `Range`, así que puedes reproducirlos o descargarlos desde el navegador.
 - Descarga una carpeta completa como un único `.zip` (sin comprimir, con tamaño total conocido y soporte para más de 4 GB), o un archivo suelto.
 - El borrado es siempre manual, con opción de deshacer durante unos segundos.
