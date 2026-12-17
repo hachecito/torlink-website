@@ -17,6 +17,7 @@ WORKDIR /app/web
 COPY web/package.json web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY web/astro.config.mjs web/tsconfig.json ./
+COPY web/public ./public
 COPY web/src ./src
 RUN pnpm build && pnpm prune --prod --ignore-scripts
 
