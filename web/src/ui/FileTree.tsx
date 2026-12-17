@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { filePath, listApi, type Entry } from "./api";
+import { filePath, listApi, zipPath, type Entry } from "./api";
 import { fmtBytes } from "./format";
 
 // Names come from torrents: React text only, never HTML.
@@ -46,6 +46,7 @@ function Folder({ segs, name, rootName }: { segs: string[]; name: string; rootNa
       <button className="link" type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
         {open ? "▾" : "▸"} {name}
       </button>
+      <a className="file-link small" href={zipPath(segs)} download> Descargar .zip</a>
       {open && <FileTree segs={segs} rootName={rootName} />}
     </li>
   );
