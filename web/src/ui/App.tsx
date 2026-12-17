@@ -34,7 +34,7 @@ export default function App() {
   const [sortKey, setSortKey] = useState<SortKey>("seeders");
   const [dir, setDir] = useState<Dir>("desc");
   const [adding, setAdding] = useState<Set<string>>(new Set());
-  const [view, setView] = useState<BrowseView>("top");
+  const [view, setView] = useState<BrowseView | null>(null);
   const [hideDead, setHideDead] = useState(true);
   const [listing, setListing] = useState<"browse" | "search">("browse");
   const [lastQuery, setLastQuery] = useState("");
@@ -152,8 +152,8 @@ export default function App() {
     setPending((s) => new Set(s).add(id));
   }, [refresh, undo]);
 
-  // With the search box empty the page lists what is there (a category's top,
-  // last 48 hours or newest), so there is something to look at before typing.
+  // The page starts empty. Picking a list (top, last 48 hours or newest) shows what
+  // is there in the chosen category; typing and pressing Enter is a normal search.
   const loadBrowse = useCallback(async (cat: string, v: BrowseView) => {
     abortRef.current?.abort();
     const ctl = new AbortController();
@@ -176,8 +176,22 @@ export default function App() {
 
   const empty = query.trim() === "";
   useEffect(() => {
-    if (empty) void loadBrowse(category, view);
+    if (empty && view) void loadBrowse(category, view);
   }, [empty, category, view, loadBrowse]);
+
+  // The logo: back to the empty start page.
+  const goHome = useCallback(() => {
+    abortRef.current?.abort();
+    setQuery("");
+    setView(null);
+    setResults(null);
+    setListing("browse");
+    setSearching(false);
+    setFilter("");
+    setSourceOff(new Set());
+    setCategory("");
+    window.scrollTo({ top: 0 });
+  }, []);
 
   const runSearch = useCallback(async (e?: FormEvent) => {
     e?.preventDefault();
@@ -197,6 +211,7 @@ export default function App() {
       const d = await searchApi(q, category, ctl.signal);
       setResults(d.results);
       setListing("search");
+      setView(null);
       setLastQuery(q);
       setSortKey("seeders");
       setDir("desc");
@@ -228,6 +243,7 @@ export default function App() {
 
   const categoryLabel = CATEGORIES.find((c) => c.v === category)?.l ?? "Todo";
   const viewLabel = VIEWS.find((x) => x.v === view)?.l ?? "";
+  const started = view !== null;
 
   const flipSort = (k: SortKey) => {
     if (k === sortKey) setDir(dir === "desc" ? "asc" : "desc");
@@ -239,7 +255,11 @@ export default function App() {
       <Toaster position={wide ? "bottom-center" : "top-center"} theme="light" offset={{ top: 16, bottom: 20 }} options={{ fill: "#232326", roundness: 20 }} />
 
       <header className="topbar"><div className="topbar-in">
-        <h1 className="brand"><img src="/logo.png" alt="" width="38" height="38" />torlink</h1>
+        <h1 className="brand">
+          <a href="/" aria-label="torlink, inicio" onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); goHome(); }}>
+            <img src="/logo.png" alt="" width="38" height="38" />torlink
+          </a>
+        </h1>
         <form className="search" onSubmit={runSearch} role="search">
           <div className="field">
             <span className="field-icon"><Icon name="search" /></span>
@@ -269,7 +289,7 @@ export default function App() {
       <div className="layout">
         <main className="main">
           {listing === "browse" && empty && !(results === null && searching) && (
-            <div className={"hero" + (results ? " compact" : "")}>
+            <div className={"hero" + (started ? " compact" : "")}>
               <p className="hero-title">¿Qué quieres bajar?</p>
               <p className="muted">Busca arriba, o pega un magnet o infohash y pulsa Enter.</p>
             </div>
@@ -279,7 +299,7 @@ export default function App() {
             <div className="browse-bar">
               <div className="seg" role="group" aria-label="Lista">
                 {VIEWS.map((x) => (
-                  <button key={x.v} type="button" className={x.v === view ? "on" : ""} aria-pressed={x.v === view} onClick={() => setView(x.v)}>
+                  <button key={x.v} type="button" className={x.v === view ? "on" : ""} aria-pressed={x.v === view} onClick={() => setView(x.v === view ? null : x.v)}>
                     {x.l}
                   </button>
                 ))}
@@ -287,7 +307,7 @@ export default function App() {
             </div>
           )}
 
-          {results === null && searching && <p className="muted">Cargando…</p>}
+          {results === null && searching && started && <p className="muted">Cargando…</p>}
 
           {results !== null && (
             <>

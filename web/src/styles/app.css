@@ -270,6 +270,8 @@ html [data-sileo-viewport] {
 a.btn { text-decoration: none; }
 
 .brand img { display: block; width: 38px; height: 38px; }
+.brand a { display: inline-flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; border-radius: 10px; }
+.brand a:focus-visible { outline: 2px solid var(--primary, #7c3aed); outline-offset: 4px; }
 .login h1 img { width: 48px; height: 48px; }
 
 .hero.compact { padding-top: 4px; margin-bottom: 20px; }
