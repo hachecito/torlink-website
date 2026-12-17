@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { decodeEntities, tpbAudiobooks, tpbBooks, tpbMovies, tpbMusic, tpbTv } from "./piratebay";
+import { decodeEntities, tpbAudiobooks, tpbBooks, tpbGames, tpbMovies, tpbMusic, tpbTv } from "./piratebay";
 import { fetchResilient } from "../util/net";
 
 vi.mock("../util/net", async (importOriginal) => {
@@ -120,6 +120,16 @@ describe("music, audiobooks and books", () => {
     expect((await tpbMovies.search("x")).map((r) => r.name)).toEqual(["A 4K movie"]);
     mockFetch.mockResolvedValueOnce(page([row("211", "A 4K movie"), row("212", "A 4K show")]));
     expect((await tpbTv.search("y")).map((r) => r.name)).toEqual(["A 4K show"]);
+  });
+});
+
+describe("games", () => {
+  it("keeps PC, Mac and console games, not iOS or Android apps", async () => {
+    mockFetch.mockResolvedValueOnce(
+      page([row("401", "PC game"), row("403", "PS3 game"), row("499", "Retro ROMs"), row("407", "iOS app"), row("408", "Android app"), row("207", "A movie")]),
+    );
+    expect((await tpbGames.search("game")).map((r) => r.name)).toEqual(["PC game", "PS3 game", "Retro ROMs"]);
+    expect(tpbGames.groups).toEqual(["Games"]);
   });
 });
 

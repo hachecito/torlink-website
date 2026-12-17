@@ -21,8 +21,8 @@ Interfaz web para [torlink](https://github.com/baairon/torlink): busca torrents,
 
 ## Qué hace
 
-- Categorías: películas, series, anime, juegos, audio (música y audiolibros) y libros.
-- Explora sin escribir: bajo el título de inicio eliges **Top 100**, **Últimas 48 h** o **Recientes** y ves lo que hay en la categoría seleccionada (listas de The Pirate Bay; Anime y Juegos muestran lo último de sus fuentes). Si escribes y pulsas Enter, es una búsqueda normal.
+- Categorías: películas, series, anime, juegos, audio (música y audiolibros) y libros. Juegos reúne FitGirl y The Pirate Bay (PC, Mac y consolas).
+- Explora sin escribir: bajo el título de inicio eliges **Top 100**, **Últimas 48 h** o **Recientes** y ves lo que hay en la categoría seleccionada (listas de The Pirate Bay; Anime muestra lo último de sus fuentes). Si escribes y pulsas Enter, es una búsqueda normal.
 - Chip **Ocultar sin seeds**, activo por defecto, que nunca oculta las fuentes que no publican seeds (como FitGirl).
 - El logo y el nombre llevan siempre al inicio y limpian la búsqueda.
 - Busca en varias fuentes a la vez y permite ordenar por seeds, tamaño, fecha, nombre o fuente, y filtrar al instante.

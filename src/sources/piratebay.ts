@@ -10,6 +10,9 @@ const TV_CATS = new Set([205, 208, 212]);
 const MUSIC_CATS = new Set([101, 104]);
 const AUDIOBOOK_CATS = new Set([102]);
 const BOOK_CATS = new Set([601, 602]);
+// Games: 401 PC, 402 Mac, 403 PSx, 404 Xbox 360, 405 Wii, 406 handheld, 499 other.
+// 407 (iOS) and 408 (Android) are left out: they are mostly apps.
+const GAME_CATS = new Set([401, 402, 403, 404, 405, 406, 499]);
 
 // The category lists a browse draws from. Narrower than the search sets on
 // purpose: the top lists exist per category, and these are the main ones.
@@ -18,6 +21,7 @@ const TV_BROWSE = [208];
 const MUSIC_BROWSE = [101, 104];
 const AUDIOBOOK_BROWSE = [102];
 const BOOK_BROWSE = [601, 602];
+const GAME_BROWSE = [401, 402, 403, 404, 405, 406, 499];
 
 const BROWSE_LIMIT = 100;
 
@@ -190,3 +194,4 @@ export const tpbTv = tpb("tpb-tv", "TV", TV_CATS, TV_BROWSE);
 export const tpbMusic = tpb("tpb-music", "Audio", MUSIC_CATS, MUSIC_BROWSE);
 export const tpbAudiobooks = tpb("tpb-audiobooks", "Audio", AUDIOBOOK_CATS, AUDIOBOOK_BROWSE);
 export const tpbBooks = tpb("tpb-books", "Books", BOOK_CATS, BOOK_BROWSE);
+export const tpbGames = tpb("tpb-games", "Games", GAME_CATS, GAME_BROWSE);

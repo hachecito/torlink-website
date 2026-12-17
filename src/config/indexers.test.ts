@@ -108,7 +108,7 @@ describe("applyIndexers", () => {
     expect(SOURCES).toHaveLength(builtIn + 1);
     expect(getSource("custom:mine").label).toBe("mine");
     const games = sourcesByGroup().find((g) => g.group === "Games")!.sources;
-    expect(games.map((s) => s.id)).toEqual(["fitgirl", "custom:mine"]);
+    expect(games.map((s) => s.id)).toEqual(["fitgirl", "tpb-games", "custom:mine"]);
   });
 
   it("changes nothing when there is no config file", async () => {

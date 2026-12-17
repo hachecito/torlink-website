@@ -22,7 +22,7 @@ export const healthUnknown = (r: Result) => (r.healthKnown === undefined ? NO_HE
 const SOURCE_LABEL: Record<string, string> = {
   fitgirl: "FitGirl", yts: "YTS", bittorrented: "BitTorrented",
   "tpb-movies": "TPB Películas", "tpb-tv": "TPB Series", "tpb-music": "TPB Música",
-  "tpb-audiobooks": "TPB Audiolibros", "tpb-books": "TPB Libros",
+  "tpb-audiobooks": "TPB Audiolibros", "tpb-books": "TPB Libros", "tpb-games": "TPB Juegos",
   eztv: "EZTV", nyaa: "Nyaa", subsplease: "SubsPlease",
 };
 export const sourceLabel = (id: string) => SOURCE_LABEL[id] ?? id;
