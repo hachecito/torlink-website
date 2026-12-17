@@ -57,6 +57,8 @@ El mismo `docker-compose.yml` sirve para tu PC y para un VPS. Solo cambia el `.e
 
 Si publicas la web por HTTPS, pon `COOKIE_SECURE=1`.
 
+Para montarlo en un VPS detrás de Tailscale, con HTTPS y todos los problemas ya resueltos, sigue la [guía paso a paso](docs/guide-llm.md) (en inglés, pensada para una persona o un agente LLM).
+
 ## Seguridad
 
 - `.env` está en `.gitignore`. No subas nunca tus tokens ni tu contraseña.
