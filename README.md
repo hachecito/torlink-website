@@ -11,6 +11,8 @@ Interfaz web para [torlink](https://github.com/baairon/torlink): busca torrents,
 ![WebTorrent](https://img.shields.io/badge/WebTorrent-powered-CC0000)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
+![Demostración: búsqueda, descarga con progreso y archivos terminados](docs/demo.gif)
+
 ## Qué hace
 
 - Busca en varias fuentes a la vez y permite ordenar por seeds, tamaño, fecha, nombre o fuente, y filtrar al instante.
