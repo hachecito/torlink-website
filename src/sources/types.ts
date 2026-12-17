@@ -6,6 +6,9 @@ export type BuiltInSourceId =
   | "subsplease"
   | "tpb-movies"
   | "tpb-tv"
+  | "tpb-music"
+  | "tpb-audiobooks"
+  | "tpb-books"
   | "bittorrented";
 
 // An indexer the user added in config.json is a source with an id of its own,
@@ -19,7 +22,12 @@ export const CUSTOM_SOURCE_PREFIX = "custom:";
 // No info hash starts like this, so the two are never mistaken for each other.
 export const LINK_KEY = "link:";
 
-export type SourceGroup = "Games" | "Movies" | "TV" | "Anime";
+export type SourceGroup = "Games" | "Movies" | "TV" | "Anime" | "Audio" | "Books";
+
+// The lists a browse can show: the top by seeds, the top of the last 48 hours,
+// and the newest uploads. Only a source that has such lists answers them.
+export type BrowseView = "top" | "48h" | "recent";
+export const BROWSE_VIEWS: readonly BrowseView[] = ["top", "48h", "recent"];
 
 export interface TorrentResult {
   infoHash: string;
@@ -60,4 +68,7 @@ export interface Source {
   // never drop those rows).
   reportsHealth: boolean;
   search(query: string, opts?: SearchOptions): Promise<TorrentResult[]>;
+  // One of the browse lists above. A source without it just lists its latest
+  // rows for an empty query.
+  browse?(view: BrowseView, opts?: SearchOptions): Promise<TorrentResult[]>;
 }

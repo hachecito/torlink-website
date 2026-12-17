@@ -2,9 +2,10 @@ import { isIPv6 } from "node:net";
 import { isInfoHash } from "../sources/magnet";
 import { parseDuration } from "../util/duration";
 import { validPort, type NetworkOptions } from "../download/network";
+import { BROWSE_VIEWS, type BrowseView } from "../sources/types";
 import { isHelpTopic, type HelpTopic } from "./help";
 
-export type SearchCategory = "games" | "movies" | "tv" | "anime";
+export type SearchCategory = "games" | "movies" | "tv" | "anime" | "audio" | "books";
 
 export type CliCommand =
   | { kind: "version" }
@@ -53,6 +54,7 @@ export type CliCommand =
       kind: "search";
       query: string;
       category?: SearchCategory;
+      browse?: BrowseView;
       timeoutMs?: number;
       network?: NetworkOptions;
     }
@@ -201,14 +203,20 @@ function parseCommand(argv: string[]): CliCommand {
   if (a === "search") {
     const { flags, rest } = readFlags(args.slice(1));
     const unknownFlag = Object.keys(flags).find(
-      (flag) => flag !== "category" && flag !== "timeout",
+      (flag) => flag !== "category" && flag !== "timeout" && flag !== "browse",
     );
     const danglingFlag = rest.find((arg) => arg.startsWith("--"));
     if (unknownFlag) return { kind: "invalid", arg: `search (unknown --${unknownFlag})` };
     if (danglingFlag) return { kind: "invalid", arg: `search (invalid ${danglingFlag})` };
 
+    // --browse lists a category's top, last-48-hours or newest rows, so it is
+    // the one case where no query is needed.
+    const browse = flags.browse;
+    if (browse !== undefined && !BROWSE_VIEWS.includes(browse as BrowseView)) {
+      return { kind: "invalid", arg: `search (invalid browse '${browse}')` };
+    }
     const query = rest.join(" ").trim();
-    if (!query) return { kind: "invalid", arg: "search (missing query)" };
+    if (!query && browse === undefined) return { kind: "invalid", arg: "search (missing query)" };
 
     // Unlike --seed-time, 0 is refused rather than read as "no limit": a
     // caller passing down what is left of its own budget should get an error
@@ -219,14 +227,17 @@ function parseCommand(argv: string[]): CliCommand {
     }
 
     const category = flags.category;
-    if (category === undefined) return { kind: "search", query, timeoutMs };
+    const view = browse as BrowseView | undefined;
+    if (category === undefined) return { kind: "search", query, browse: view, timeoutMs };
     if (
       category === "games" ||
       category === "movies" ||
       category === "tv" ||
-      category === "anime"
+      category === "anime" ||
+      category === "audio" ||
+      category === "books"
     ) {
-      return { kind: "search", query, category, timeoutMs };
+      return { kind: "search", query, category, browse: view, timeoutMs };
     }
     return { kind: "invalid", arg: `search (invalid category '${category}')` };
   }

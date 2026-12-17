@@ -145,7 +145,7 @@ if (cmd.kind === "update") {
       return import("./cli/search");
     })
     .then(({ runSearch }) =>
-      runSearch({ query: cmd.query, category: cmd.category, timeoutMs: cmd.timeoutMs }),
+      runSearch({ query: cmd.query, category: cmd.category, browse: cmd.browse, timeoutMs: cmd.timeoutMs }),
     )
     .then(({ document, exitCode }) => {
       // Leave once the document is flushed instead of when the event loop

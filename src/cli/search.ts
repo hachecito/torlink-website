@@ -1,11 +1,12 @@
 import type { SearchCategory } from "./args";
-import { cachedSearch } from "../sources/cache";
+import { cachedBrowse, cachedSearch } from "../sources/cache";
 import { feedReportOf } from "../sources/feed";
 import { SOURCES, sourcesByGroup } from "../sources/registry";
 import { dedupeResults } from "../ui/dedupe";
 import { defaultOrder } from "../ui/sort";
 import {
   LINK_KEY,
+  type BrowseView,
   type Source,
   type SourceGroup,
   type SourceId,
@@ -44,6 +45,8 @@ const GROUPS: Record<SearchCategory, SourceGroup> = {
   movies: "Movies",
   tv: "TV",
   anime: "Anime",
+  audio: "Audio",
+  books: "Books",
 };
 
 function selectSources(category: OutputCategory): readonly Source[] {
@@ -76,6 +79,8 @@ const CUT_OFF = Symbol("cut off");
 export async function runSearch(options: {
   query: string;
   category?: SearchCategory;
+  // With an empty query: show this list instead of searching.
+  browse?: BrowseView;
   timeoutMs?: number;
   signal?: AbortSignal;
 }): Promise<SearchExecution> {
@@ -114,7 +119,9 @@ export async function runSearch(options: {
     selectSources(category).map(async (source) => {
       try {
         const results = await Promise.race([
-          cachedSearch(source, options.query, { signal }),
+          options.browse && !options.query
+            ? cachedBrowse(source, options.browse, { signal })
+            : cachedSearch(source, options.query, { signal }),
           cutOff,
         ]);
         // A source cut short may still hand back what it already had (its
