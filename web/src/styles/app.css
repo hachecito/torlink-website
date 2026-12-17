@@ -111,7 +111,7 @@ option { background: #1a1823; }
   border-bottom: 1px solid var(--line);
 }
 .topbar-in { width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; gap: 16px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; font-size: var(--fs-lg); font-weight: 650; letter-spacing: -0.01em; }
+.brand { display: inline-flex; align-items: center; gap: 12px; font-size: var(--fs-lg); font-weight: 650; letter-spacing: -0.01em; }
 .search { flex: 1; max-width: 720px; display: flex; gap: 8px; }
 .topbar-in > form:last-child { margin-left: auto; }
 .field { position: relative; flex: 1; display: flex; min-width: 0; }
@@ -269,5 +269,5 @@ html [data-sileo-viewport] {
 
 a.btn { text-decoration: none; }
 
-.brand img { display: block; width: 28px; height: 28px; }
-.login h1 img { width: 32px; height: 32px; }
+.brand img { display: block; width: 38px; height: 38px; }
+.login h1 img { width: 48px; height: 48px; }

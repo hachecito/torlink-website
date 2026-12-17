@@ -1,3 +1,7 @@
+<div align="center">
+
+<img src="docs/logo.png" alt="torlink web" width="180" />
+
 # torlink web
 
 Interfaz web para [torlink](https://github.com/baairon/torlink): busca torrents, descárgalos en tu propio servidor y bájalos a tu equipo por HTTP desde el navegador.
@@ -12,6 +16,8 @@ Interfaz web para [torlink](https://github.com/baairon/torlink): busca torrents,
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 ![Demostración: búsqueda, descarga con progreso y archivos terminados](docs/demo.gif)
+
+</div>
 
 ## Qué hace
 

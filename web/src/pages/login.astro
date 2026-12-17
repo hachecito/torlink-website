@@ -15,7 +15,7 @@ const e = Astro.url.searchParams.get("e");
   </head>
   <body>
     <form class="login" method="post" action="/api/login">
-      <h1 class="brand"><img src="/logo.png" alt="" width="32" height="32" />torlink</h1>
+      <h1 class="brand"><img src="/logo.png" alt="" width="48" height="48" />torlink</h1>
       <input type="password" name="password" placeholder="Contraseña" autocomplete="current-password" required autofocus />
       <button class="btn btn-primary btn-block" type="submit">Entrar</button>
       {e === "bad" && <div class="err" role="alert">Contraseña incorrecta.</div>}
