@@ -24,7 +24,9 @@ jobs:
       # One platform failing should never hide the result on the others.
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Linux only: this fork changes the web UI and the Docker setup, and the
+        # macOS jobs kept ending as cancelled, which e-mailed a failure on every merge.
+        os: [ubuntu-latest]
         node: [22, 24]
 
     steps:
