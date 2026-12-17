@@ -63,7 +63,7 @@ describe("parseIndexers", () => {
       'indexer "ok" skipped: its name is already used above',
       'indexer "plain" skipped: its url has no {query}',
       'indexer "ftp" skipped: it needs a "url" starting with http:// or https://',
-      'indexer "typo" skipped: unknown category "podcasts" (games, movies, tv, anime, music, audiobooks, books)',
+      'indexer "typo" skipped: unknown category "podcasts" (games, movies, tv, anime, audio, books)',
       'indexer #6 skipped: it needs a "name" with a letter or digit in it',
       'indexer #7 skipped: it needs a "name" with a letter or digit in it',
     ]);

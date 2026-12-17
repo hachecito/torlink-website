@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Toaster, sileo } from "sileo";
 import {
-  addApi, controlApi, downloadsApi, searchApi, sourceLabel,
-  type Item, type Result, type Seed,
+  addApi, browseApi, controlApi, downloadsApi, healthUnknown, searchApi, sourceLabel,
+  type BrowseView, type Item, type Result, type Seed,
 } from "./api";
 import { SORTS, sortResults, type Dir, type SortKey } from "./sort";
 import { ResultRow } from "./Results";
@@ -12,9 +12,13 @@ import { Icon } from "./Icons";
 
 const CATEGORIES = [
   { v: "", l: "Todo" }, { v: "movies", l: "Películas" }, { v: "tv", l: "Series" },
-  { v: "anime", l: "Anime" }, { v: "games", l: "Juegos" }, { v: "music", l: "Música" },
-  { v: "books", l: "Libros" }, { v: "audiobooks", l: "Audiolibros" },
+  { v: "anime", l: "Anime" }, { v: "games", l: "Juegos" }, { v: "audio", l: "Audio" }, { v: "books", l: "Libros" },
 ];
+// The lists shown while the search box is empty.
+const VIEWS: { v: BrowseView; l: string }[] = [
+  { v: "top", l: "Top 100" }, { v: "48h", l: "Últimas 48 h" }, { v: "recent", l: "Recientes" },
+];
+const isDead = (r: Result) => !healthUnknown(r) && r.seeders === 0;
 // Delete is deferred this long so the toast's Undo is real; closing the tab inside the window deletes nothing.
 const UNDO_MS = 8000;
 
@@ -30,6 +34,10 @@ export default function App() {
   const [sortKey, setSortKey] = useState<SortKey>("seeders");
   const [dir, setDir] = useState<Dir>("desc");
   const [adding, setAdding] = useState<Set<string>>(new Set());
+  const [view, setView] = useState<BrowseView>("top");
+  const [hideDead, setHideDead] = useState(true);
+  const [listing, setListing] = useState<"browse" | "search">("browse");
+  const [lastQuery, setLastQuery] = useState("");
 
   const [active, setActive] = useState<Item[]>([]);
   const [seeds, setSeeds] = useState<Seed[]>([]);
@@ -144,6 +152,33 @@ export default function App() {
     setPending((s) => new Set(s).add(id));
   }, [refresh, undo]);
 
+  // With the search box empty the page lists what is there (a category's top,
+  // last 48 hours or newest), so there is something to look at before typing.
+  const loadBrowse = useCallback(async (cat: string, v: BrowseView) => {
+    abortRef.current?.abort();
+    const ctl = new AbortController();
+    abortRef.current = ctl;
+    setSearching(true);
+    try {
+      const d = await browseApi(cat, v, ctl.signal);
+      setResults(d.results);
+      setListing("browse");
+      setSourceOff(new Set());
+      setFilter("");
+      setSortKey(v === "recent" ? "date" : "seeders");
+      setDir("desc");
+    } catch (err) {
+      if ((err as Error).name === "AbortError") return;
+      sileo.error({ title: "No se pudo cargar la lista", description: msg(err) });
+    }
+    setSearching(false);
+  }, []);
+
+  const empty = query.trim() === "";
+  useEffect(() => {
+    if (empty) void loadBrowse(category, view);
+  }, [empty, category, view, loadBrowse]);
+
   const runSearch = useCallback(async (e?: FormEvent) => {
     e?.preventDefault();
     const q = query.trim();
@@ -161,6 +196,10 @@ export default function App() {
     try {
       const d = await searchApi(q, category, ctl.signal);
       setResults(d.results);
+      setListing("search");
+      setLastQuery(q);
+      setSortKey("seeders");
+      setDir("desc");
       setSourceOff(new Set());
       setFilter("");
       const failed = Object.entries(d.sources).filter(([, s]) => !s.ok).map(([k]) => sourceLabel(k));
@@ -179,11 +218,16 @@ export default function App() {
     return [...m.entries()];
   }, [results]);
 
-  const shown = useMemo(() => {
+  // Rows with no seeds are hidden on request, never a source that publishes no seed data (FitGirl).
+  const { shown, hiddenDead } = useMemo(() => {
     const f = filter.trim().toLowerCase();
     const base = (results ?? []).filter((r) => !sourceOff.has(r.source) && (!f || r.name.toLowerCase().includes(f)));
-    return sortResults(base, sortKey, dir);
-  }, [results, filter, sourceOff, sortKey, dir]);
+    const kept = hideDead ? base.filter((r) => !isDead(r)) : base;
+    return { shown: sortResults(kept, sortKey, dir), hiddenDead: base.length - kept.length };
+  }, [results, filter, sourceOff, sortKey, dir, hideDead]);
+
+  const categoryLabel = CATEGORIES.find((c) => c.v === category)?.l ?? "Todo";
+  const viewLabel = VIEWS.find((x) => x.v === view)?.l ?? "";
 
   const flipSort = (k: SortKey) => {
     if (k === sortKey) setDir(dir === "desc" ? "asc" : "desc");
@@ -224,12 +268,26 @@ export default function App() {
 
       <div className="layout">
         <main className="main">
-          {results === null && !searching && (
-            <div className="hero">
+          {listing === "browse" && empty && !(results === null && searching) && (
+            <div className={"hero" + (results ? " compact" : "")}>
               <p className="hero-title">¿Qué quieres bajar?</p>
               <p className="muted">Busca arriba, o pega un magnet o infohash y pulsa Enter.</p>
             </div>
           )}
+
+          {listing === "browse" && empty && (
+            <div className="browse-bar">
+              <div className="seg" role="group" aria-label="Lista">
+                {VIEWS.map((x) => (
+                  <button key={x.v} type="button" className={x.v === view ? "on" : ""} aria-pressed={x.v === view} onClick={() => setView(x.v)}>
+                    {x.l}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {results === null && searching && <p className="muted">Cargando…</p>}
 
           {results !== null && (
             <>
@@ -245,17 +303,26 @@ export default function App() {
                 <input className="filter" type="text" value={filter} onChange={(e) => setFilter(e.target.value)}
                   placeholder="Filtrar resultados…" aria-label="Filtrar resultados" />
               </div>
-              {sources.length > 1 && (
-                <div className="chips" role="group" aria-label="Fuentes">
+              <div className="chips" role="group" aria-label="Fuentes">
+                <button type="button" className={"chip-btn" + (hideDead ? " on" : "")} aria-pressed={hideDead} onClick={() => setHideDead(!hideDead)}>
+                  Ocultar sin seeds
+                </button>
+                {sources.length > 1 && (
+                  <>
                   {sources.map(([id, n]) => (
                     <button key={id} type="button" className={"chip-btn" + (sourceOff.has(id) ? "" : " on")} aria-pressed={!sourceOff.has(id)}
                       onClick={() => setSourceOff((s) => { const x = new Set(s); x.has(id) ? x.delete(id) : x.add(id); return x; })}>
                       {sourceLabel(id)} <span className="muted">{n}</span>
                     </button>
                   ))}
-                </div>
-              )}
-              <p className="muted small count-line">{shown.length} de {results.length} resultados</p>
+                  </>
+                )}
+              </div>
+              <p className="muted small count-line">
+                {listing === "browse" ? `${viewLabel} en ${categoryLabel}: ` : `Resultados para «${lastQuery}»: `}
+                {shown.length} de {results.length}
+                {hiddenDead > 0 && `, ${hiddenDead} sin seeds ocultos`}
+              </p>
               {shown.length === 0 ? (
                 <p className="muted">Sin resultados. Prueba con otra búsqueda o quita los filtros.</p>
               ) : (

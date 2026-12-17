@@ -106,6 +106,20 @@ describe("parseCliArgs", () => {
       arg: "search (invalid --timeout)",
     });
   });
+  it("reads --browse, which needs no query", () => {
+    expect(parseCliArgs(["search", "--browse", "48h", "--category", "audio"])).toEqual({
+      kind: "search",
+      query: "",
+      category: "audio",
+      browse: "48h",
+      timeoutMs: undefined,
+    });
+    expect(parseCliArgs(["search", "--browse", "top"])).toMatchObject({ kind: "search", query: "", browse: "top" });
+    expect(parseCliArgs(["search", "--browse", "popular"])).toEqual({
+      kind: "invalid",
+      arg: "search (invalid browse 'popular')",
+    });
+  });
   it("rejects invalid headless searches", () => {
     expect(parseCliArgs(["search"])).toEqual({ kind: "invalid", arg: "search (missing query)" });
     expect(parseCliArgs(["search", "ubuntu", "--category", "podcasts"])).toEqual({

@@ -1,4 +1,4 @@
-import type { SearchOptions, Source, TorrentResult } from "./types";
+import type { BrowseView, SearchOptions, Source, TorrentResult } from "./types";
 
 const TTL_MS = 5 * 60 * 1000;
 
@@ -19,16 +19,23 @@ function key(sourceId: string, query: string): string {
   return `${sourceId}::${query.trim().toLowerCase()}`;
 }
 
-export async function cachedSearch(
-  source: Source,
-  query: string,
-  opts: SearchOptions = {},
-): Promise<TorrentResult[]> {
-  const k = key(source.id, query);
+export function cachedSearch(source: Source, query: string, opts: SearchOptions = {}): Promise<TorrentResult[]> {
+  return remember(key(source.id, query), () => source.search(query, opts));
+}
+
+// A browse list is cached apart from any query: the same empty query would
+// otherwise collide across the three lists.
+export function cachedBrowse(source: Source, view: BrowseView, opts: SearchOptions = {}): Promise<TorrentResult[]> {
+  return remember(`${source.id}::browse:${view}`, () =>
+    source.browse ? source.browse(view, opts) : source.search("", opts),
+  );
+}
+
+async function remember(k: string, load: () => Promise<TorrentResult[]>): Promise<TorrentResult[]> {
   const hit = cache.get(k);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.results;
 
-  const results = await source.search(query, opts);
+  const results = await load();
   // Re-inserting rather than overwriting keeps the map's iteration order equal
   // to fetch order, so the entry that gives way below is always the oldest.
   cache.delete(k);

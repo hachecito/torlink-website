@@ -12,6 +12,7 @@ export type Result = {
 export type Item = { id: string; name: string; status: string; progress: number; peers: number; speed: number };
 export type Seed = { id: string; name: string; status: string; peers: number; uploaded: number };
 export type Entry = { name: string; type: "file" | "dir"; size?: number };
+export type BrowseView = "top" | "48h" | "recent";
 export type SearchDoc = { count: number; sources: Record<string, { ok: boolean }>; results: Result[] };
 
 // Sources whose feed carries no swarm data: "0 seeds" there means unknown, not dead.
@@ -19,7 +20,9 @@ const NO_HEALTH = new Set(["fitgirl", "subsplease"]);
 export const healthUnknown = (r: Result) => (r.healthKnown === undefined ? NO_HEALTH.has(r.source) : !r.healthKnown);
 
 const SOURCE_LABEL: Record<string, string> = {
-  fitgirl: "FitGirl", yts: "YTS", "tpb-movies": "TPB", "tpb-tv": "TPB", "tpb-music": "TPB", "tpb-audiobooks": "TPB", "tpb-books": "TPB", bittorrented: "BitTorrented",
+  fitgirl: "FitGirl", yts: "YTS", bittorrented: "BitTorrented",
+  "tpb-movies": "TPB Películas", "tpb-tv": "TPB Series", "tpb-music": "TPB Música",
+  "tpb-audiobooks": "TPB Audiolibros", "tpb-books": "TPB Libros",
   eztv: "EZTV", nyaa: "Nyaa", subsplease: "SubsPlease",
 };
 export const sourceLabel = (id: string) => SOURCE_LABEL[id] ?? id;
@@ -42,6 +45,9 @@ const post = (url: string, body: unknown) =>
 
 export const searchApi = (q: string, category: string, signal: AbortSignal) =>
   call<SearchDoc>(`/api/search?q=${encodeURIComponent(q)}${category ? `&category=${category}` : ""}`, { signal });
+// A category's top, last-48-hours or newest rows, no query needed (The Pirate Bay's own lists).
+export const browseApi = (category: string, view: BrowseView, signal: AbortSignal) =>
+  call<SearchDoc>(`/api/search?view=${view}${category ? `&category=${category}` : ""}`, { signal });
 export const addApi = (magnet: string) => post("/api/add", { magnet }) as Promise<{ outcome?: string }>;
 export const controlApi = (id: string, action: string) => post("/api/control", { id, action });
 export const downloadsApi = () => call<{ downloads: Item[]; seeds: Seed[] }>("/api/downloads");

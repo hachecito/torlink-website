@@ -98,3 +98,28 @@ describe("cachedSearch", () => {
     expect(source.calls).toBe(filled + 1);
   });
 });
+
+describe("cachedBrowse", () => {
+  it("keeps each list apart, and a source without lists falls back to its own empty search", async () => {
+    vi.resetModules();
+    const { cachedBrowse } = await import("./cache");
+    const seen: string[] = [];
+    const listed: Source = {
+      ...countingSource("tpb-music"),
+      browse: async (view) => {
+        seen.push(view);
+        return [];
+      },
+    };
+    await cachedBrowse(listed, "top");
+    await cachedBrowse(listed, "48h");
+    await cachedBrowse(listed, "recent");
+    await cachedBrowse(listed, "top");
+    expect(seen).toEqual(["top", "48h", "recent"]);
+
+    const plain = countingSource("nyaa");
+    await cachedBrowse(plain, "top");
+    await cachedBrowse(plain, "recent");
+    expect(plain.calls).toBe(2);
+  });
+});

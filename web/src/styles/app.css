@@ -271,3 +271,6 @@ a.btn { text-decoration: none; }
 
 .brand img { display: block; width: 38px; height: 38px; }
 .login h1 img { width: 48px; height: 48px; }
+
+.hero.compact { padding-top: 4px; margin-bottom: 20px; }
+.browse-bar { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }

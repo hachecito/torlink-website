@@ -27,8 +27,8 @@ in the TUI
                            that window
 
 flags
-  --category <name>        search: games, movies, tv, anime, music,
-                           audiobooks or books
+  --category <name>        search: games, movies, tv, anime, audio or books
+  --browse <list>          search: top, 48h or recent, no query needed
   --timeout <dur>          search: cap the whole search (default 45s)
   --to <dir>               watch, serve: where files land
   --seed-time <dur>        seed, watch, serve: stop seeding a torrent that long
@@ -75,7 +75,9 @@ export const HELP_TOPICS = {
   search: `torlnk search <query>
 
 flags
-  --category <name>        games, movies, tv, anime, music, audiobooks or books
+  --category <name>        games, movies, tv, anime, audio or books
+  --browse <list>          top, 48h or recent: list a category without a
+                           query (the Pirate Bay's own lists)
   --timeout <dur>          cap the whole search (default 45s; 20s, 2m)
   --interface <name|ip>    bind the search to one interface: torlnk help
                            network
@@ -208,9 +210,8 @@ indexers
                            Atom feed; {query} becomes what you searched for,
                            and the rest (a key, a category filter) is sent as
                            written
-  categories               the tabs it feeds (games, movies, tv, anime, music,
-                           audiobooks, books); with none it shows under All
-                           only
+  categories               the tabs it feeds (games, movies, tv, anime, audio,
+                           books); with none it shows under All only
   a row needs              a magnet link, its .torrent file (an enclosure, or a
                            link ending in .torrent) or an info hash
   also read                seeders, leechers and size, when the feed carries
