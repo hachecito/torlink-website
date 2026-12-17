@@ -12,7 +12,8 @@ import { Icon } from "./Icons";
 
 const CATEGORIES = [
   { v: "", l: "Todo" }, { v: "movies", l: "Películas" }, { v: "tv", l: "Series" },
-  { v: "anime", l: "Anime" }, { v: "games", l: "Juegos" },
+  { v: "anime", l: "Anime" }, { v: "games", l: "Juegos" }, { v: "music", l: "Música" },
+  { v: "books", l: "Libros" }, { v: "audiobooks", l: "Audiolibros" },
 ];
 // Delete is deferred this long so the toast's Undo is real; closing the tab inside the window deletes nothing.
 const UNDO_MS = 8000;

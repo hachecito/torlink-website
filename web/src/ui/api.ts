@@ -19,7 +19,7 @@ const NO_HEALTH = new Set(["fitgirl", "subsplease"]);
 export const healthUnknown = (r: Result) => (r.healthKnown === undefined ? NO_HEALTH.has(r.source) : !r.healthKnown);
 
 const SOURCE_LABEL: Record<string, string> = {
-  fitgirl: "FitGirl", yts: "YTS", "tpb-movies": "TPB", "tpb-tv": "TPB", bittorrented: "BitTorrented",
+  fitgirl: "FitGirl", yts: "YTS", "tpb-movies": "TPB", "tpb-tv": "TPB", "tpb-music": "TPB", "tpb-audiobooks": "TPB", "tpb-books": "TPB", bittorrented: "BitTorrented",
   eztv: "EZTV", nyaa: "Nyaa", subsplease: "SubsPlease",
 };
 export const sourceLabel = (id: string) => SOURCE_LABEL[id] ?? id;

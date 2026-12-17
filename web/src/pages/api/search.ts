@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { config } from "../../lib/config";
 import { json } from "../../lib/upstream";
 
-const CATEGORIES = new Set(["games", "movies", "tv", "anime"]);
+const CATEGORIES = new Set(["games", "movies", "tv", "anime", "music", "audiobooks", "books"]);
 let running = 0;
 
 // Runs torlink's own `search` command. No shell, argv only; the query can never

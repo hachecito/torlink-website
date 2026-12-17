@@ -6,9 +6,16 @@ const API = "https://apibay.org";
 
 const MOVIE_CATS = new Set([201, 202, 207, 209]);
 const TV_CATS = new Set([205, 208]);
+// apibay's Audio and Other branches: 101 MP3, 104 FLAC, 102 audio books, 601 e-books, 602 comics.
+const MUSIC_CATS = new Set([101, 104]);
+const AUDIOBOOK_CATS = new Set([102]);
+const BOOK_CATS = new Set([601, 602]);
 
 const TOP_MOVIES = `${API}/precompiled/data_top100_207.json`;
 const TOP_TV = `${API}/precompiled/data_top100_208.json`;
+const TOP_MUSIC = `${API}/precompiled/data_top100_101.json`;
+const TOP_AUDIOBOOKS = `${API}/precompiled/data_top100_102.json`;
+const TOP_BOOKS = `${API}/precompiled/data_top100_601.json`;
 
 interface ApibayItem {
   id?: string;
@@ -102,4 +109,31 @@ export const tpbTv: Source = {
   homepage: "https://thepiratebay.org",
   reportsHealth: true,
   search: (query, opts = {}) => search(query, TV_CATS, TOP_TV, "tpb-tv", opts),
+};
+
+export const tpbMusic: Source = {
+  id: "tpb-music",
+  label: "TPB",
+  groups: ["Music"],
+  homepage: "https://thepiratebay.org",
+  reportsHealth: true,
+  search: (query, opts = {}) => search(query, MUSIC_CATS, TOP_MUSIC, "tpb-music", opts),
+};
+
+export const tpbAudiobooks: Source = {
+  id: "tpb-audiobooks",
+  label: "TPB",
+  groups: ["Audiobooks"],
+  homepage: "https://thepiratebay.org",
+  reportsHealth: true,
+  search: (query, opts = {}) => search(query, AUDIOBOOK_CATS, TOP_AUDIOBOOKS, "tpb-audiobooks", opts),
+};
+
+export const tpbBooks: Source = {
+  id: "tpb-books",
+  label: "TPB",
+  groups: ["Books"],
+  homepage: "https://thepiratebay.org",
+  reportsHealth: true,
+  search: (query, opts = {}) => search(query, BOOK_CATS, TOP_BOOKS, "tpb-books", opts),
 };

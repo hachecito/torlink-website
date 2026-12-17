@@ -54,7 +54,7 @@ describe("parseIndexers", () => {
       { name: "ok", url: URL_OK },
       { name: "plain", url: "https://feeds.example/latest.xml?key=s3cret" },
       { name: "ftp", url: "ftp://feeds.example/{query}?key=s3cret" },
-      { name: "typo", url: URL_OK, categories: ["music"] },
+      { name: "typo", url: URL_OK, categories: ["podcasts"] },
       { url: URL_OK },
       "nonsense",
     ]);
@@ -63,7 +63,7 @@ describe("parseIndexers", () => {
       'indexer "ok" skipped: its name is already used above',
       'indexer "plain" skipped: its url has no {query}',
       'indexer "ftp" skipped: it needs a "url" starting with http:// or https://',
-      'indexer "typo" skipped: unknown category "music" (games, movies, tv, anime)',
+      'indexer "typo" skipped: unknown category "podcasts" (games, movies, tv, anime, music, audiobooks, books)',
       'indexer #6 skipped: it needs a "name" with a letter or digit in it',
       'indexer #7 skipped: it needs a "name" with a letter or digit in it',
     ]);

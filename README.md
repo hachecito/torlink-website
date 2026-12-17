@@ -21,6 +21,7 @@ Interfaz web para [torlink](https://github.com/baairon/torlink): busca torrents,
 
 ## Qué hace
 
+- Categorías: películas, series, anime, juegos, música, libros y audiolibros.
 - Busca en varias fuentes a la vez y permite ordenar por seeds, tamaño, fecha, nombre o fuente, y filtrar al instante.
 - Descarga en el servidor (tu PC o un VPS), con progreso en vivo, pausa, reanudación y cancelación.
 - Entrega los archivos terminados por HTTP con soporte de `Range`, así que puedes reproducirlos o descargarlos desde el navegador.

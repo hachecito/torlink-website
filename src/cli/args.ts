@@ -4,7 +4,7 @@ import { parseDuration } from "../util/duration";
 import { validPort, type NetworkOptions } from "../download/network";
 import { isHelpTopic, type HelpTopic } from "./help";
 
-export type SearchCategory = "games" | "movies" | "tv" | "anime";
+export type SearchCategory = "games" | "movies" | "tv" | "anime" | "music" | "audiobooks" | "books";
 
 export type CliCommand =
   | { kind: "version" }
@@ -224,7 +224,10 @@ function parseCommand(argv: string[]): CliCommand {
       category === "games" ||
       category === "movies" ||
       category === "tv" ||
-      category === "anime"
+      category === "anime" ||
+      category === "music" ||
+      category === "audiobooks" ||
+      category === "books"
     ) {
       return { kind: "search", query, category, timeoutMs };
     }

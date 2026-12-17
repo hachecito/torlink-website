@@ -108,9 +108,9 @@ describe("parseCliArgs", () => {
   });
   it("rejects invalid headless searches", () => {
     expect(parseCliArgs(["search"])).toEqual({ kind: "invalid", arg: "search (missing query)" });
-    expect(parseCliArgs(["search", "ubuntu", "--category", "books"])).toEqual({
+    expect(parseCliArgs(["search", "ubuntu", "--category", "podcasts"])).toEqual({
       kind: "invalid",
-      arg: "search (invalid category 'books')",
+      arg: "search (invalid category 'podcasts')",
     });
     expect(parseCliArgs(["search", "ubuntu", "--limit", "10"])).toEqual({
       kind: "invalid",

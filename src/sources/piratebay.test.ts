@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { tpbMovies } from "./piratebay";
+import { tpbAudiobooks, tpbBooks, tpbMovies, tpbMusic } from "./piratebay";
 import { fetchResilient } from "../util/net";
 
 vi.mock("../util/net", async (importOriginal) => {
@@ -71,5 +71,48 @@ describe("apibay sentinel retry", () => {
     await tpbMovies.search("");
     expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(askedUrl(0)).toContain("/precompiled/");
+  });
+});
+
+// One search over the whole site, then each source keeps only its own apibay
+// categories: 101 MP3 and 104 FLAC, 102 audio books, 601 e-books and 602 comics.
+describe("music, audiobooks and books", () => {
+  const row = (category: string, name: string) => ({ ...movieRow, id: name, name, category, info_hash: name.length.toString().padStart(40, "b") });
+  const mixed = [
+    row("101", "Album MP3"),
+    row("104", "Album FLAC"),
+    row("102", "Novel audiobook"),
+    row("601", "Novel epub"),
+    row("602", "Comic cbr"),
+    row("207", "A movie"),
+  ];
+
+  it("music keeps MP3 and FLAC only", async () => {
+    mockFetch.mockResolvedValueOnce(page(mixed));
+    expect((await tpbMusic.search("album")).map((r) => r.name)).toEqual(["Album MP3", "Album FLAC"]);
+  });
+
+  it("audiobooks keeps category 102 only", async () => {
+    mockFetch.mockResolvedValueOnce(page(mixed));
+    expect((await tpbAudiobooks.search("novel")).map((r) => r.name)).toEqual(["Novel audiobook"]);
+  });
+
+  it("books keeps e-books and comics", async () => {
+    mockFetch.mockResolvedValueOnce(page(mixed));
+    expect((await tpbBooks.search("novel")).map((r) => r.name)).toEqual(["Novel epub", "Comic cbr"]);
+  });
+
+  it("an empty query browses the matching top 100 list", async () => {
+    mockFetch.mockResolvedValue(page([]));
+    await tpbMusic.search("");
+    await tpbAudiobooks.search("");
+    await tpbBooks.search("");
+    expect(askedUrl(0)).toBe("https://apibay.org/precompiled/data_top100_101.json");
+    expect(askedUrl(1)).toBe("https://apibay.org/precompiled/data_top100_102.json");
+    expect(askedUrl(2)).toBe("https://apibay.org/precompiled/data_top100_601.json");
+  });
+
+  it("each source feeds its own tab", () => {
+    expect([tpbMusic.groups, tpbAudiobooks.groups, tpbBooks.groups]).toEqual([["Music"], ["Audiobooks"], ["Books"]]);
   });
 });

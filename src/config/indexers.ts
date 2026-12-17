@@ -23,6 +23,9 @@ const GROUPS: Record<string, SourceGroup> = {
   movies: "Movies",
   tv: "TV",
   anime: "Anime",
+  music: "Music",
+  audiobooks: "Audiobooks",
+  books: "Books",
 };
 
 export interface ParsedIndexers {
@@ -43,7 +46,7 @@ function categoriesOf(raw: unknown): SourceGroup[] | string {
   const groups: SourceGroup[] = [];
   for (const c of raw) {
     const group = typeof c === "string" ? GROUPS[c.trim().toLowerCase()] : undefined;
-    if (!group) return `unknown category ${JSON.stringify(c)} (games, movies, tv, anime)`;
+    if (!group) return `unknown category ${JSON.stringify(c)} (games, movies, tv, anime, music, audiobooks, books)`;
     if (!groups.includes(group)) groups.push(group);
   }
   return groups;

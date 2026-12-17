@@ -44,6 +44,9 @@ const GROUPS: Record<SearchCategory, SourceGroup> = {
   movies: "Movies",
   tv: "TV",
   anime: "Anime",
+  music: "Music",
+  audiobooks: "Audiobooks",
+  books: "Books",
 };
 
 function selectSources(category: OutputCategory): readonly Source[] {

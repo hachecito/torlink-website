@@ -6,6 +6,9 @@ export type BuiltInSourceId =
   | "subsplease"
   | "tpb-movies"
   | "tpb-tv"
+  | "tpb-music"
+  | "tpb-audiobooks"
+  | "tpb-books"
   | "bittorrented";
 
 // An indexer the user added in config.json is a source with an id of its own,
@@ -19,7 +22,7 @@ export const CUSTOM_SOURCE_PREFIX = "custom:";
 // No info hash starts like this, so the two are never mistaken for each other.
 export const LINK_KEY = "link:";
 
-export type SourceGroup = "Games" | "Movies" | "TV" | "Anime";
+export type SourceGroup = "Games" | "Movies" | "TV" | "Anime" | "Music" | "Audiobooks" | "Books";
 
 export interface TorrentResult {
   infoHash: string;
