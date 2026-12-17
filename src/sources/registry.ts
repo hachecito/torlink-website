@@ -2,7 +2,7 @@ import { eztv } from "./eztv";
 import { fitgirl } from "./fitgirl";
 import { nyaa } from "./nyaa";
 import { subsplease } from "./subsplease";
-import { tpbAudiobooks, tpbBooks, tpbMovies, tpbMusic, tpbTv } from "./piratebay";
+import { tpbAudiobooks, tpbBooks, tpbGames, tpbMovies, tpbMusic, tpbTv } from "./piratebay";
 import { yts } from "./yts";
 import type { Source, SourceGroup, SourceId } from "./types";
 
@@ -17,6 +17,7 @@ const BUILT_IN: readonly Source[] = [
   tpbMusic,
   tpbAudiobooks,
   tpbBooks,
+  tpbGames,
   // bittorrented is left out: the site went invite-only and its API answers 401
   // to everyone. The adapter stays in bittorrented.ts.
 ];

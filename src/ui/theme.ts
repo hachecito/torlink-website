@@ -39,6 +39,7 @@ const SOURCE_STYLE: Record<BuiltInSourceId, { tag: string; color: string }> = {
   "tpb-music": { tag: "TPB", color: "#5fd0c5" },
   "tpb-audiobooks": { tag: "TPB", color: "#5fd0c5" },
   "tpb-books": { tag: "TPB", color: "#5fd0c5" },
+  "tpb-games": { tag: "TPB", color: "#5fd0c5" },
   bittorrented: { tag: "BT", color: "#7db8f0" },
 };
 

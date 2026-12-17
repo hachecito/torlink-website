@@ -9,6 +9,7 @@ export type BuiltInSourceId =
   | "tpb-music"
   | "tpb-audiobooks"
   | "tpb-books"
+  | "tpb-games"
   | "bittorrented";
 
 // An indexer the user added in config.json is a source with an id of its own,
