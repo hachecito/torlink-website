@@ -194,7 +194,7 @@ export default function App() {
       <Toaster position={wide ? "bottom-center" : "top-center"} theme="light" offset={{ top: 16, bottom: 20 }} options={{ fill: "#232326", roundness: 20 }} />
 
       <header className="topbar"><div className="topbar-in">
-        <h1 className="brand">torlink</h1>
+        <h1 className="brand"><img src="/logo.png" alt="" width="28" height="28" />torlink</h1>
         <form className="search" onSubmit={runSearch} role="search">
           <div className="field">
             <span className="field-icon"><Icon name="search" /></span>
