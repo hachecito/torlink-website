@@ -1,13 +1,14 @@
 import type { APIRoute } from "astro";
+import { pathSegments } from "../../../lib/pathsegs";
 import { files, json } from "../../../lib/upstream";
 
 // GET /api/files/<name>/<file>        stream the file (Range supported)
 // GET /api/files/<name>/?ls=1         folder listing, or {file:true} for a single file
 // Add ?dl=1 to force a download instead of in-browser playback.
-export const GET: APIRoute = async ({ params, request, url }) => {
-  const raw = params.path ?? "";
-  const segments = raw.split("/").filter(Boolean);
-  if (segments.some((s) => s === ".." || s === "." || s.includes("\\") || s.includes("\0"))) {
+export const GET: APIRoute = async ({ request, url }) => {
+  const segments = pathSegments(request, "/api/files/");
+  if (!segments) return json({ error: "bad path" }, 400);
+  if (segments.some((s) => s === ".." || s === "." || s.includes("/") || s.includes("\\") || s.includes("\0"))) {
     return json({ error: "bad path" }, 400);
   }
   const upstreamPath = "/" + segments.map(encodeURIComponent).join("/");

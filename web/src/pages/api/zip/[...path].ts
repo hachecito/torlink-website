@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { pathSegments } from "../../../lib/pathsegs";
 import { files, json } from "../../../lib/upstream";
 import { zipLength, zipStream, type ZipSource } from "../../../lib/zip";
 
@@ -38,9 +39,9 @@ async function listing(segs: string[], signal: AbortSignal): Promise<Entry[] | "
   return ((await up.json()) as { entries?: Entry[] }).entries ?? [];
 }
 
-export const GET: APIRoute = async ({ params, request }) => {
-  const base = (params.path ?? "").split("/").filter(Boolean);
-  if (base.length === 0 || base.some(badName)) return json({ error: "bad path" }, 400);
+export const GET: APIRoute = async ({ request }) => {
+  const base = pathSegments(request, "/api/zip/");
+  if (!base || base.length === 0 || base.some(badName)) return json({ error: "bad path" }, 400);
 
   const root = base[base.length - 1]!;
   const sources: ZipSource[] = [];
