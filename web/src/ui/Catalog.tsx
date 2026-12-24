@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { catalogApi, type CatalogList, type Kind, type PackFile, type Period, type Title } from "./api";
 import { Button } from "./Button";
 import { Icon } from "./Icons";
+import { Select } from "./Select";
 import { Poster, TitleView } from "./TitleView";
 import { plainClick, routeUrl, type Route } from "./route";
 
@@ -100,9 +101,7 @@ export function Catalog({ hidden, q, route, go, adding, onAdd }: Props) {
                 ))}
               </div>
               {which === "seeded" && (
-                <select value={period} onChange={(e) => setPeriod(e.target.value as Period)} aria-label="Periodo">
-                  {PERIODS.map((p) => <option key={p.v} value={p.v}>{p.l}</option>)}
-                </select>
+                <Select label="Periodo" options={PERIODS} value={period} onPick={(v) => setPeriod(v as Period)} />
               )}
             </>
           )}

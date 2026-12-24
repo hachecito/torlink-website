@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { torrentsApi, type CatalogTorrent, type Kind, type PackFile } from "./api";
 import { Button } from "./Button";
 import { Icon } from "./Icons";
+import { Select } from "./Select";
 import { ResultRow } from "./Results";
 
 const QUALITIES: { v: CatalogTorrent["quality"] | ""; l: string }[] = [
   { v: "", l: "Todas" }, { v: "4k", l: "4K" }, { v: "1080p", l: "1080p" }, { v: "720p", l: "720p" }, { v: "other", l: "Otras" },
 ];
+const ORDERS = [{ v: "seeds", l: "Más seeds primero" }, { v: "size", l: "Más grandes primero" }];
 const dead = (t: CatalogTorrent) => t.healthKnown && t.seeders === 0;
 const none: CatalogTorrent[] = [];
 // Only the first few languages fit in a row: the one asked for leads, then the Spanish ones.
@@ -90,15 +92,12 @@ export function Torrents({ kind, video, episodic, adding, onAdd }: Props) {
             <button key={x.v} type="button" className={x.v === quality ? "on" : ""} aria-pressed={x.v === quality} onClick={() => setQuality(x.v)}>{x.l}</button>
           ))}
         </div>
-        <select value={lang} onChange={(e) => pickLang(e.target.value)} aria-label="Idioma">
-          <option value="">Cualquier idioma</option>
-          {lang && !langs.some(([l]) => l === lang) && <option value={lang}>{lang} (0)</option>}
-          {langs.map(([l, n]) => <option key={l} value={l}>{l} ({n})</option>)}
-        </select>
-        <select value={bySize ? "size" : "seeds"} onChange={(e) => setBySize(e.target.value === "size")} aria-label="Ordenar por">
-          <option value="seeds">Más seeds primero</option>
-          <option value="size">Más grandes primero</option>
-        </select>
+        <Select label="Idioma" value={lang} onPick={pickLang} options={[
+          { v: "", l: "Cualquier idioma" },
+          ...(lang && !langs.some(([l]) => l === lang) ? [{ v: lang, l: `${lang} (0)` }] : []),
+          ...langs.map(([l, n]) => ({ v: l, l: `${l} (${n})` })),
+        ]} />
+        <Select label="Ordenar por" options={ORDERS} value={bySize ? "size" : "seeds"} onPick={(v) => setBySize(v === "size")} />
         <Button variant={hideDead ? "tonal" : "secondary"} aria-pressed={hideDead} onClick={() => setHideDead(!hideDead)}>Ocultar sin seeds</Button>
       </div>
 

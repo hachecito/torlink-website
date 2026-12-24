@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { titleApi, type Episode, type PackFile, type Title, type TitleDetail } from "./api";
 import { Button } from "./Button";
 import { Icon } from "./Icons";
+import { Select } from "./Select";
 import { plainClick, routeUrl, type Route } from "./route";
 import { Torrents } from "./Torrents";
 
@@ -131,9 +132,7 @@ export function TitleView({ route, go, adding, onAdd }: Props) {
         <>
           <div className="toolbar">
             {groups.length > 1 ? (
-              <select value={group.key} onChange={(e) => setGroupKey(e.target.value)} aria-label="Temporada">
-                {groups.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
-              </select>
+              <Select label="Temporada" options={groups.map((g) => ({ v: g.key, l: g.label }))} value={group.key} onPick={setGroupKey} />
             ) : <h3>{group.label}</h3>}
             <span className="muted small by">{group.episodes.length} capítulos</span>
           </div>

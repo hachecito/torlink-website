@@ -116,17 +116,21 @@ ul { list-style: none; }
 .btn.is-danger:focus-visible { color: var(--danger); }
 
 /* ---------- form controls ---------- */
-.filter, select {
+.filter {
   height: 40px; min-width: 0; padding: 0 12px; border-radius: 12px; background: var(--raised); color: var(--text); border: 1px solid var(--line);
   font: inherit; font-size: var(--fs-md); transition: border-color var(--state), background-color var(--state);
 }
-select {
-  appearance: none; padding-right: 36px; font-weight: 550; cursor: pointer; text-overflow: ellipsis;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a5a4b5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-position: calc(100% - 12px) 50%; background-repeat: no-repeat;
+.select { position: relative; min-width: 0; max-width: 100%; }
+.select-trigger {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 100%; height: 40px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--raised); color: var(--text);
+  font: inherit; font-size: var(--fs-md); font-weight: 550; cursor: pointer; transition: background-color var(--state);
 }
-@media (hover: hover) { select:hover { background-color: var(--hover); } }
-option { background: var(--raised); }
+.select-trigger span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.select-trigger.on { background: var(--hover); }
+@media (hover: hover) { .select-trigger:hover { background: var(--hover); } }
+.select-trigger .icon, .category-trigger .icon { flex-shrink: 0; color: var(--text-2); transition: transform var(--state); }
+.select-trigger.on .icon, .category-trigger.on .icon { transform: rotate(180deg); }
 input::placeholder { color: var(--text-3); opacity: 1; }
 .filter:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-box); }
 
@@ -198,13 +202,14 @@ input::placeholder { color: var(--text-3); opacity: 1; }
   font: inherit; font-size: var(--fs-md); font-weight: 550; cursor: pointer; transition: background-color var(--state), color var(--state);
 }
 .category-trigger:hover, .category-trigger.on { background: var(--hover); color: var(--text); }
-.category-trigger .icon { transition: transform var(--state); }
-.category-trigger.on .icon { transform: rotate(180deg); }
 .menu {
-  position: absolute; z-index: 30; right: 0; top: calc(100% + 12px); width: 180px; padding: 4px; outline: none;
+  position: absolute; z-index: 10; left: 0; top: calc(100% + 8px); min-width: max(100%, 180px); max-width: calc(100vw - 32px); max-height: min(336px, 60dvh); overflow-y: auto; overscroll-behavior: contain;
+  padding: 4px; outline: none; scroll-margin: 24px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
   background: var(--raised); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); animation: appear 140ms ease-out;
 }
-.menu li { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 12px; border-radius: 12px; cursor: pointer; }
+.menu.to-end { left: auto; right: 0; }
+.category .menu { left: auto; right: 0; top: calc(100% + 12px); width: 180px; max-height: none; }
+.menu li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; padding: 0 12px; white-space: nowrap; border-radius: 12px; cursor: pointer; }
 .menu li.at { background: var(--hover); }
 .menu li[aria-selected="true"] { background: var(--accent-box); color: var(--accent); font-weight: 550; }
 .menu li[aria-selected="true"].at { background: var(--accent-box-hover); }
@@ -359,6 +364,7 @@ input::placeholder { color: var(--text-3); opacity: 1; }
   .topbar .search { order: 3; flex-basis: 100%; }
   .topbar .modes { margin-left: auto; }
   .topbar .category { display: none; }
+  .menu { scroll-margin-bottom: calc(var(--peek) + 24px); }
   .brand a { gap: 8px; }
   .layout, .is-home .layout { display: block; padding: 16px 16px 112px; }
   .category-chips { display: flex; flex-wrap: nowrap; margin: 0 -16px 16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
