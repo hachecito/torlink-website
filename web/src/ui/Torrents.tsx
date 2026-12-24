@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { torrentsApi, type CatalogTorrent, type Kind, type PackFile } from "./api";
+import { Button } from "./Button";
+import { Icon } from "./Icons";
 import { ResultRow } from "./Results";
 
 const QUALITIES: { v: CatalogTorrent["quality"] | ""; l: string }[] = [
@@ -7,6 +9,11 @@ const QUALITIES: { v: CatalogTorrent["quality"] | ""; l: string }[] = [
 ];
 const dead = (t: CatalogTorrent) => t.healthKnown && t.seeders === 0;
 const none: CatalogTorrent[] = [];
+// Only the first few languages fit in a row: the one asked for leads, then the Spanish ones.
+const langsFirst = (t: CatalogTorrent, lang: string) => {
+  const rank = (l: string) => [lang, "Español", "Latino"].indexOf(l) >>> 0;
+  return [...t.langs].sort((a, b) => rank(a) - rank(b));
+};
 
 type Props = {
   kind: Kind;
@@ -66,7 +73,7 @@ export function Torrents({ kind, video, episodic, adding, onAdd }: Props) {
   if (all.length === 0) return <p className="muted">Torrentio todavía no tiene torrents de {episodic ? "este capítulo" : "este título"}.</p>;
 
   return (
-    <>
+    <div className="stack">
       {episodic && (
         <div className="seg pack-switch" role="group" aria-label="Qué descargar">
           <button type="button" className={packs ? "" : "on"} aria-pressed={!packs} onClick={() => setPacks(false)}>
@@ -92,13 +99,13 @@ export function Torrents({ kind, video, episodic, adding, onAdd }: Props) {
           <option value="seeds">Más seeds primero</option>
           <option value="size">Más grandes primero</option>
         </select>
-        <button type="button" className={"chip-btn" + (hideDead ? " on" : "")} aria-pressed={hideDead} onClick={() => setHideDead(!hideDead)}>Ocultar sin seeds</button>
+        <Button variant={hideDead ? "tonal" : "secondary"} aria-pressed={hideDead} onClick={() => setHideDead(!hideDead)}>Ocultar sin seeds</Button>
       </div>
 
       {episodic && packs && shown.length > 0 && (
-        <p className="row-warning">El tamaño que ves es el del capítulo; el pack entero ocupa más. «En mi PC» abre siempre el pack entero.</p>
+        <p className="row-warning"><Icon name="warning" size={16} />El tamaño que ves es el del capítulo; el pack entero ocupa más. «En mi PC» abre siempre el pack entero.</p>
       )}
-      <p className="muted small count-line">
+      <p className="muted">
         Torrentio: {shown.length} de {all.length}{hidden > 0 && `, ${hidden} sin seeds ocultos`}
       </p>
 
@@ -107,7 +114,7 @@ export function Torrents({ kind, video, episodic, adding, onAdd }: Props) {
           {shown.map((t) => (
             <ResultRow key={t.infoHash} r={t} busy={adding.has(t.infoHash)} onAdd={(x) => onAdd(x.magnet, x.name, x.infoHash)}
               only={t.multi && t.file ? { label: episodic ? "Solo el capítulo" : "Solo la película", name: t.file.name, add: () => onAdd(t.magnet, t.name, t.infoHash, t.file) } : undefined}
-              tags={t.tags} notes={t.langs}
+              tags={t.tags} notes={langsFirst(t, lang)}
               warning={!episodic && t.multi ? "Trae más archivos. El tamaño es el de la película." : undefined} />
           ))}
         </ul>
@@ -121,6 +128,6 @@ export function Torrents({ kind, video, episodic, adding, onAdd }: Props) {
           {(quality || lang) && <button type="button" className="link" onClick={() => { setQuality(""); pickLang(""); }}>quitar calidad e idioma</button>}
         </p>
       )}
-    </>
+    </div>
   );
 }

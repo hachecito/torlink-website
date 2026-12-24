@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { titleApi, type Episode, type PackFile, type Title, type TitleDetail } from "./api";
 import { Button } from "./Button";
+import { Icon } from "./Icons";
 import { plainClick, routeUrl, type Route } from "./route";
 import { Torrents } from "./Torrents";
 
@@ -50,6 +51,7 @@ export function TitleView({ route, go, adding, onAdd }: Props) {
   const [error, setError] = useState("");
   const [tries, setTries] = useState(0);
   const [full, setFull] = useState(false);
+  const [noBanner, setNoBanner] = useState(false);
   const [groupKey, setGroupKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -68,6 +70,8 @@ export function TitleView({ route, go, adding, onAdd }: Props) {
   const group = groups.find((g) => (groupKey ? g.key === groupKey : ep && g.episodes.some((e) => e.id === ep))) ?? groups[0];
   // One video: a movie. Its torrents do not need the details, so they are asked for at once.
   const video = kind === "movie" ? id : ep ?? (title && episodes.length === 0 ? id : null);
+  // With a wide picture behind, the poster would say the same thing twice.
+  const banner = !!title?.background && !noBanner;
   const toEpisode = (e: Episode): Route => ({ ...route, ep: e.id });
   const open = (e: Episode) => {
     setGroupKey(groups.find((g) => g.episodes.includes(e))?.key ?? null);
@@ -75,45 +79,49 @@ export function TitleView({ route, go, adding, onAdd }: Props) {
   };
 
   return (
-    <article>
+    <article className="stack">
+      {banner && (
+        <div className="banner" aria-hidden="true">
+          <img src={title!.background} alt="" referrerPolicy="no-referrer" onLoad={(e) => e.currentTarget.classList.add("in")} onError={() => setNoBanner(true)} />
+        </div>
+      )}
       <Button variant="ghost" className="back" onClick={() => go({ ...route, id: ep ? id : null, ep: null })}>
-        {ep ? "← Todos los capítulos" : "← Volver al catálogo"}
+        <Icon name="back" />{ep ? "Todos los capítulos" : "Volver al catálogo"}
       </Button>
 
       {!title && !error && <p className="muted">Cargando la ficha…</p>}
       {error && <p className="muted">No se pudo cargar la ficha: {error}. <button type="button" className="link" onClick={() => setTries(tries + 1)}>Reintentar</button></p>}
 
-      {title && !ep && (
-        <div className="title-head">
-          <Poster title={title} />
-          <div>
-            <h2 className="hero-title">{title.name}</h2>
-            <p className="meta">
-              {title.year && <span>{title.year}</span>}
-              {title.runtime && <span>{title.runtime}</span>}
-              {title.rating && <span>★ {title.rating}</span>}
-              {title.genres.length > 0 && <span>{title.genres.slice(0, 5).join(", ")}</span>}
-            </p>
-            {title.description && <p className={"title-text" + (full ? "" : " clamp")}>{title.description}</p>}
-            {title.description.length > 300 && (
-              <button type="button" className="link" aria-expanded={full} onClick={() => setFull(!full)}>{full ? "Leer menos" : "Leer más"}</button>
+      {title && (
+        <div className={"title-head" + (banner ? "" : " with-poster")}>
+          {!banner && <Poster title={title} />}
+          <div className="title-info">
+            <h2>{title.name}</h2>
+            {ep ? (
+              <>
+                <p className="episode-title">{episode ? `${episode.season === 0 ? "Especial" : kind === "series" ? `Temporada ${episode.season}, capítulo` : "Capítulo"} ${episode.number}${named(episode) && `: ${named(episode)}`}` : "Capítulo"}</p>
+                {episode && (
+                  <div className="actions">
+                    <Button disabled={at === 0} onClick={() => open(episodes[at - 1]!)}>Anterior</Button>
+                    <Button disabled={at === episodes.length - 1} onClick={() => open(episodes[at + 1]!)}>Siguiente</Button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="rated muted">
+                  {title.year && <span>{title.year}</span>}
+                  {title.runtime && <span>{title.runtime}</span>}
+                  {title.rating && <span className="rated"><Icon name="star" size={16} />{title.rating}</span>}
+                </p>
+                {title.genres.length > 0 && <p className="genres">{title.genres.slice(0, 5).map((g) => <span key={g} className="tag">{g}</span>)}</p>}
+                {title.description && <p className={"title-text" + (full ? "" : " clamp")}>{title.description}</p>}
+                {title.description.length > 300 && (
+                  <button type="button" className="link" aria-expanded={full} onClick={() => setFull(!full)}>{full ? "Leer menos" : "Leer más"}</button>
+                )}
+              </>
             )}
           </div>
-        </div>
-      )}
-
-      {title && ep && (
-        <div className="episode-head">
-          <div>
-            <p className="muted">{title.name}</p>
-            <h2>{episode ? `${episode.season === 0 ? "Especial" : kind === "series" ? `Temporada ${episode.season}, capítulo` : "Capítulo"} ${episode.number}${named(episode) && `: ${named(episode)}`}` : "Capítulo"}</h2>
-          </div>
-          {episode && (
-            <div className="actions">
-              <Button disabled={at === 0} onClick={() => open(episodes[at - 1]!)}>Anterior</Button>
-              <Button disabled={at === episodes.length - 1} onClick={() => open(episodes[at + 1]!)}>Siguiente</Button>
-            </div>
-          )}
         </div>
       )}
 

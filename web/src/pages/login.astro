@@ -14,12 +14,35 @@ const e = Astro.url.searchParams.get("e");
     <title>torlink · acceso</title>
   </head>
   <body>
-    <form class="login" method="post" action="/api/login">
-      <h1 class="brand"><img src="/logo.png" alt="" width="48" height="48" />torlink</h1>
-      <input type="password" name="password" placeholder="Contraseña" autocomplete="current-password" required autofocus />
-      <button class="btn btn-primary btn-block" type="submit">Entrar</button>
-      {e === "bad" && <div class="err" role="alert">Contraseña incorrecta.</div>}
-      {e === "wait" && <div class="err" role="alert">Demasiados intentos. Espera 15 minutos.</div>}
-    </form>
+    <div class="dama" aria-hidden="true"><img src="/dama.webp" alt="" /></div>
+    <main class="login">
+      <form class="login-card" method="post" action="/api/login">
+        <h1 class="brand"><img src="/logo.png" alt="" width="32" height="32" />torlink</h1>
+        <div>
+          <label for="password">Contraseña</label>
+          <div class="password">
+            <input id="password" type="password" name="password" placeholder="Introduce la contraseña" autocomplete="current-password" required autofocus aria-describedby={e ? "login-error" : undefined} />
+            <button type="button" id="reveal" aria-label="Mostrar contraseña" aria-pressed="false">
+              <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /><path class="slash" d="M4 4l16 16" />
+              </svg>
+            </button>
+          </div>
+          {e === "bad" && <p id="login-error" class="err" role="alert">Contraseña incorrecta.</p>}
+          {e === "wait" && <p id="login-error" class="err" role="alert">Demasiados intentos. Espera 15 minutos.</p>}
+        </div>
+        <button class="btn btn-primary" type="submit">Entrar</button>
+      </form>
+    </main>
+    <script>
+      const input = document.querySelector<HTMLInputElement>("#password")!;
+      const button = document.querySelector<HTMLButtonElement>("#reveal")!;
+      button.addEventListener("click", () => {
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        button.setAttribute("aria-pressed", String(show));
+        input.focus();
+      });
+    </script>
   </body>
 </html>

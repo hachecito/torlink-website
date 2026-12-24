@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { catalogApi, type CatalogList, type Kind, type PackFile, type Period, type Title } from "./api";
 import { Button } from "./Button";
+import { Icon } from "./Icons";
 import { Poster, TitleView } from "./TitleView";
 import { plainClick, routeUrl, type Route } from "./route";
 
@@ -117,7 +118,7 @@ export function Catalog({ hidden, q, route, go, adding, onAdd }: Props) {
                   onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); scroll.current = window.scrollY; go(to); }}>
                   <Poster title={m} />
                   <span className="poster-name">{m.name}</span>
-                  <span className="muted small">{[m.year, m.rating && `★ ${m.rating}`].filter(Boolean).join("  ")}</span>
+                  <span className="muted small rated">{m.year}{m.rating && <><Icon name="star" size={14} />{m.rating}</>}</span>
                 </a>
               </li>
             );

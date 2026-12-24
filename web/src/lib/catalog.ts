@@ -27,7 +27,8 @@ export const PERIODS: Record<string, string> = {
 export type Title = { id: string; name: string; year: string; rating: string; poster: string };
 export type Episode = { id: string; season: number; number: number; name: string; released: string };
 // No episodes means the title is one video: a movie, or an anime movie.
-export type TitleDetail = Title & { runtime: string; genres: string[]; description: string; episodes: Episode[] };
+// background is a wide picture; the lesser known anime has none.
+export type TitleDetail = Title & { background: string; runtime: string; genres: string[]; description: string; episodes: Episode[] };
 export type Quality = "4k" | "1080p" | "720p" | "other";
 export type CatalogTorrent = {
   infoHash: string;
@@ -70,19 +71,20 @@ const text = (v: unknown): string =>
   typeof v === "string" ? v.replace(/&(amp|lt|gt|quot|apos|#39);/g, (_, n: string) => ENTITIES[n]!).trim() : "";
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
+const picture = (v: unknown): string => (text(v).startsWith("https://") ? text(v) : "");
+
 export function parseTitle(raw: unknown): Title | null {
   const m = (raw ?? {}) as Record<string, unknown>;
   // Anime also carries an IMDb id, but its episodes go by the Kitsu one, so "id" comes first.
   const id = [m.id, m.imdb_id].find((x): x is string => typeof x === "string" && TITLE_ID.test(x));
   const name = text(m.name);
   if (!id || !name || list(m.genres).includes("Hentai")) return null;
-  const poster = text(m.poster);
   return {
     id,
     name,
     year: text(m.releaseInfo) || text(m.year),
     rating: text(m.imdbRating),
-    poster: poster.startsWith("https://") ? poster : "",
+    poster: picture(m.poster),
   };
 }
 
@@ -207,6 +209,7 @@ export async function titleDetail(kind: Kind, id: string): Promise<TitleDetail |
   if (!t) return null;
   return {
     ...t,
+    background: picture(meta!.background),
     runtime: text(meta!.runtime),
     genres: list(meta!.genres ?? meta!.genre).map(text).filter(Boolean),
     description: text(meta!.description),
