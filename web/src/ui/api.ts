@@ -1,3 +1,5 @@
+import type { Movie, MovieDetail, MovieTorrent } from "../lib/movies";
+
 export type Result = {
   infoHash: string;
   name: string;
@@ -51,6 +53,16 @@ export const browseApi = (category: string, view: BrowseView, signal: AbortSigna
 export const addApi = (magnet: string) => post("/api/add", { magnet }) as Promise<{ outcome?: string }>;
 export const controlApi = (id: string, action: string) => post("/api/control", { id, action });
 export const downloadsApi = () => call<{ downloads: Item[]; seeds: Seed[] }>("/api/downloads");
+
+// ---- the movie catalogue ----
+export type { Movie, MovieDetail, MovieTorrent } from "../lib/movies";
+export type MovieList = "popular" | "seeded";
+export type Period = "yesterday" | "week" | "lastweek" | "month" | "lastmonth";
+export type MovieDoc = { movie: MovieDetail | null; torrents: MovieTorrent[] | null };
+export const moviesApi = (o: { q: string; list: MovieList; period: Period; skip: number }, signal: AbortSignal) =>
+  call<{ movies: Movie[] }>(
+    "/api/movies?" + new URLSearchParams(o.q ? { q: o.q } : { list: o.list, period: o.period, skip: String(o.skip) }), { signal });
+export const movieApi = (id: string, signal: AbortSignal) => call<MovieDoc>(`/api/movies/${id}`, { signal });
 
 export const filePath = (segs: string[]) => "/api/files/" + segs.map(encodeURIComponent).join("/");
 export const zipPath = (segs: string[]) => "/api/zip/" + segs.map(encodeURIComponent).join("/");

@@ -9,6 +9,8 @@ import { ResultRow } from "./Results";
 import { Drawer } from "./Drawer";
 import { Button } from "./Button";
 import { Icon } from "./Icons";
+import { Movies } from "./Movies";
+import { plainClick, routeUrl, useRoute, type Route } from "./route";
 
 const CATEGORIES = [
   { v: "", l: "Todo" }, { v: "movies", l: "Películas" }, { v: "tv", l: "Series" },
@@ -18,6 +20,11 @@ const CATEGORIES = [
 const VIEWS: { v: BrowseView; l: string }[] = [
   { v: "top", l: "Top 100" }, { v: "48h", l: "Últimas 48 h" }, { v: "recent", l: "Recientes" },
 ];
+// Two services, one at a time: the torrent sources, and the movie catalogue.
+const MODES: { v: Route["mode"]; l: string; hint: string }[] = [
+  { v: "torrents", l: "Torrents", hint: "Busca en The Pirate Bay, YTS, EZTV, Nyaa y las demás fuentes" },
+  { v: "movies", l: "Películas", hint: "Catálogo con pósters (Cinemeta y Torrent Catalogs) y torrents de Torrentio" },
+];
 const isDead = (r: Result) => !healthUnknown(r) && r.seeders === 0;
 // Delete is deferred this long so the toast's Undo is real; closing the tab inside the window deletes nothing.
 const UNDO_MS = 8000;
@@ -25,6 +32,11 @@ const UNDO_MS = 8000;
 const msg = (e: unknown) => (e instanceof Error ? e.message : "error desconocido");
 
 export default function App() {
+  const [route, go] = useRoute();
+  const inMovies = route.mode === "movies";
+  const [movieQuery, setMovieQuery] = useState("");
+  const opened = useRef(false); // the catalogue loads on its first visit, then stays
+  if (inMovies) opened.current = true;
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [results, setResults] = useState<Result[] | null>(null);
@@ -190,8 +202,18 @@ export default function App() {
     setFilter("");
     setSourceOff(new Set());
     setCategory("");
+    setMovieQuery("");
+    go({ mode: "torrents", id: null });
     window.scrollTo({ top: 0 });
-  }, []);
+  }, [go]);
+
+  // What is typed goes along, so a title one service misses can be tried in the other.
+  const switchMode = useCallback((mode: Route["mode"]) => {
+    if (mode === "movies") setMovieQuery(query.trim().length >= 2 ? query.trim() : "");
+    go({ mode, id: null });
+  }, [go, query]);
+
+  useEffect(() => { if (empty) setMovieQuery(""); }, [empty]);
 
   const runSearch = useCallback(async (e?: FormEvent) => {
     e?.preventDefault();
@@ -203,6 +225,12 @@ export default function App() {
       return;
     }
     if (q.length < 2) return;
+    if (inMovies) {
+      setMovieQuery(q);
+      go({ mode: "movies", id: null });
+      window.scrollTo({ top: 0 });
+      return;
+    }
     abortRef.current?.abort(); // a newer search replaces the old one (the server kills its child too)
     const ctl = new AbortController();
     abortRef.current = ctl;
@@ -224,7 +252,7 @@ export default function App() {
       else return;
     }
     setSearching(false);
-  }, [query, category, add]);
+  }, [query, category, add, inMovies, go]);
 
   // ---- derived list: instant, client-side ----
   const sources = useMemo(() => {
@@ -256,10 +284,18 @@ export default function App() {
 
       <header className="topbar"><div className="topbar-in">
         <h1 className="brand">
-          <a href="/" aria-label="torlink, inicio" onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); goHome(); }}>
-            <img src="/logo.png" alt="" width="38" height="38" />torlink
+          <a href="/" aria-label="torlink, inicio" onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); goHome(); }}>
+            <img src="/logo.png" alt="" width="38" height="38" /><span>torlink</span>
           </a>
         </h1>
+        <nav className="seg modes" aria-label="Servicio">
+          {MODES.map((m) => (
+            <a key={m.v} href={routeUrl({ mode: m.v, id: null })} title={m.hint} className={m.v === route.mode ? "on" : ""} aria-current={m.v === route.mode ? "page" : undefined}
+              onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); switchMode(m.v); }}>
+              {m.l}
+            </a>
+          ))}
+        </nav>
         <form className="search" onSubmit={runSearch} role="search">
           <div className="field">
             <span className="field-icon"><Icon name="search" /></span>
@@ -269,7 +305,7 @@ export default function App() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); }}
-              placeholder="Buscar o pegar un magnet   ( / )"
+              placeholder={inMovies ? "Buscar una película por título   ( / )" : "Buscar o pegar un magnet   ( / )"}
               autoComplete="off"
               aria-label="Buscar"
             />
@@ -278,9 +314,11 @@ export default function App() {
               <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
             </button>
           </div>
-          <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Categoría">
-            {CATEGORIES.map((c) => <option key={c.v} value={c.v}>{c.l}</option>)}
-          </select>
+          {!inMovies && (
+            <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Categoría">
+              {CATEGORIES.map((c) => <option key={c.v} value={c.v}>{c.l}</option>)}
+            </select>
+          )}
           <Button type="submit" variant="primary" disabled={searching}>{searching ? "Buscando…" : "Buscar"}</Button>
         </form>
         <form method="post" action="/api/logout"><Button type="submit" variant="ghost">Salir</Button></form>
@@ -288,6 +326,8 @@ export default function App() {
 
       <div className="layout">
         <main className="main">
+          {opened.current && <Movies hidden={!inMovies} q={movieQuery} id={route.id} go={go} adding={adding} onAdd={add} />}
+          <div hidden={inMovies}>
           {listing === "browse" && empty && !(results === null && searching) && (
             <div className={"hero" + (started ? " compact" : "")}>
               <p className="hero-title">¿Qué quieres bajar?</p>
@@ -354,6 +394,7 @@ export default function App() {
               )}
             </>
           )}
+          </div>
         </main>
 
         <Drawer active={active} seeds={seeds} pending={pending} onControl={control} onDelete={del} onUndo={undo}

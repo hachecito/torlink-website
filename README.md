@@ -25,6 +25,7 @@ Interfaz web para [torlink](https://github.com/baairon/torlink): busca torrents,
 - Explora sin escribir: bajo el título de inicio eliges **Top 100**, **Últimas 48 h** o **Recientes** y ves lo que hay en la categoría seleccionada (listas de The Pirate Bay; Anime muestra lo último de sus fuentes). Si escribes y pulsas Enter, es una búsqueda normal.
 - Chip **Ocultar sin seeds**, activo por defecto, que nunca oculta las fuentes que no publican seeds (como FitGirl).
 - El logo y el nombre llevan siempre al inicio y limpian la búsqueda.
+- Dos servicios, a elegir arriba: **Torrents** (las fuentes de siempre) y **Películas**, un catálogo con pósters. Las listas y la búsqueda por título son de Cinemeta y Torrent Catalogs, y los torrents de cada película, de Torrentio (addons públicos de Stremio), con filtros de calidad e idioma.
 - Busca en varias fuentes a la vez y permite ordenar por seeds, tamaño, fecha, nombre o fuente, y filtrar al instante.
 - Descarga en el servidor (tu PC o un VPS), con progreso en vivo, pausa, reanudación y cancelación. Si prefieres no pasar por el servidor, el botón **En mi PC** de cada resultado abre el enlace magnet en el programa de torrents de tu ordenador.
 - Entrega los archivos terminados por HTTP con soporte de `Range`, así que puedes reproducirlos o descargarlos desde el navegador.

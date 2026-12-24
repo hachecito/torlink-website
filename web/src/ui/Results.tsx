@@ -4,13 +4,16 @@ import { Button } from "./Button";
 
 const seedsLabel = (n: number) => `${n} ${n === 1 ? "seed" : "seeds"}`;
 
-export function ResultRow({ r, onAdd, busy }: { r: Result; onAdd: (r: Result) => void; busy: boolean }) {
+type RowProps = { r: Result; onAdd: (r: Result) => void; busy: boolean; tags?: string[]; notes?: string[]; warning?: string };
+
+export function ResultRow({ r, onAdd, busy, tags = [], notes = [], warning }: RowProps) {
   const unknown = healthUnknown(r);
   return (
     <li className="result">
       <div className="result-main">
         <div className="name">{r.name}</div>
         <div className="meta">
+          {tags.map((t) => <span key={t} className="tag tag-strong">{t}</span>)}
           <span className="tag">{sourceLabel(r.source)}</span>
           <span>{r.sizeBytes > 0 ? fmtBytes(r.sizeBytes) : "Tamaño desconocido"}</span>
           {unknown ? (
@@ -19,7 +22,9 @@ export function ResultRow({ r, onAdd, busy }: { r: Result; onAdd: (r: Result) =>
             <span className={r.seeders > 0 ? "seeds" : "seeds dead"}>{seedsLabel(r.seeders)}</span>
           )}
           {fmtDate(r.added) && <span>{fmtDate(r.added)}</span>}
+          {notes.length > 0 && <span>{notes.join(", ")}</span>}
         </div>
+        {warning && <p className="row-warning">{warning}</p>}
       </div>
       <div className="result-actions">
         {/* A magnet link is not a file: the browser hands it to the torrent program installed on this computer. */}
