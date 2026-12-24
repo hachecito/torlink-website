@@ -18,6 +18,7 @@ import {
   disarmBootMarker,
   wasBootInterrupted,
 } from "../download/bootguard";
+import type { WantedFile } from "../download/partial";
 import { parseInput, type ParsedMagnet } from "../sources/magnet";
 import {
   magnetFromTorrentBytes,
@@ -82,6 +83,8 @@ export interface AddInputOptions {
   // The info hash the caller says a link leads to. A link that answers with
   // some other torrent is refused, as in the TUI (ui/links.ts).
   expect?: string;
+  // Download only these files of the torrent.
+  only?: WantedFile[];
 }
 
 export async function addInput(
@@ -106,12 +109,13 @@ export async function addInput(
     }
   }
   if (!parsed) return "invalid";
-  if (runtime.queue.has(parsed.infoHash)) return "duplicate";
+  if (runtime.queue.covers(parsed.infoHash, options.only)) return "duplicate";
   await fs.mkdir(runtime.downloadDir, { recursive: true }).catch(() => {});
   runtime.queue.add(
     {
       ...(await keepTorrent(parsed)),
       ...(options.seedTimeMs !== undefined ? { seedTimeMs: options.seedTimeMs } : {}),
+      ...(options.only ? { only: options.only } : {}),
     },
     runtime.downloadDir,
   );

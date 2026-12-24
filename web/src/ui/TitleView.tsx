@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { titleApi, type Episode, type Title, type TitleDetail } from "./api";
+import { titleApi, type Episode, type PackFile, type Title, type TitleDetail } from "./api";
 import { Button } from "./Button";
 import { plainClick, routeUrl, type Route } from "./route";
 import { Torrents } from "./Torrents";
@@ -40,7 +40,7 @@ type Props = {
   route: Route;
   go: (r: Route) => void;
   adding: Set<string>;
-  onAdd: (magnet: string, name: string, key: string) => void;
+  onAdd: (magnet: string, name: string, key: string, file?: PackFile) => void;
 };
 
 export function TitleView({ route, go, adding, onAdd }: Props) {

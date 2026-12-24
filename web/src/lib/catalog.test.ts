@@ -16,7 +16,9 @@ describe("parseStream", () => {
 
   it("marks a torrent that holds more than the movie and keeps the torrent's name", () => {
     const t = stream("Torrentio\n1080p", "Collection 1080p\nfolder/Movie.mkv\n👤 4 💾 900 MB ⚙️ EXT\nMulti Subs / 🇲🇽");
-    expect(t).toMatchObject({ name: "Collection 1080p", multi: true, langs: ["Latino"], source: "EXT" });
+    expect(t).toMatchObject({ name: "Collection 1080p", multi: true, langs: ["Latino"], source: "EXT", file: { name: "Movie.mkv" } });
+    const known = stream("T", "Pack\ndir/a.mkv\n👤 1", { fileIdx: 4, behaviorHints: { filename: "a.mkv" } });
+    expect(known.file).toEqual({ name: "a.mkv", index: 4 });
   });
 
   it("says unknown, not zero seeds, when the text changes shape", () => {

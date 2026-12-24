@@ -333,6 +333,8 @@ a.btn { text-decoration: none; }
 .episode.unaired .episode-name { color: var(--text-3); }
 .pack-switch { display: flex; width: fit-content; margin-bottom: 12px; }
 .tag-strong { background: var(--primary-tint); color: var(--primary-text); }
+/* the one file taken out of a torrent that holds more */
+.inside { margin-top: 4px; color: var(--text-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .row-warning { margin-top: 4px; color: #e8c37a; font-size: var(--fs-sm); }
 @media (max-width: 600px) {
   .posters { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px; }

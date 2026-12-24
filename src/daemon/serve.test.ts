@@ -6,6 +6,7 @@ import {
   handleApi,
   isAuthorized,
   extractMagnet,
+  extractOnly,
   extractClaimedHash,
   extractTorrentBytes,
   extractSeedTime,
@@ -85,6 +86,7 @@ describe("handleApi", () => {
     runtime = {
       queue: {
         has: () => false,
+        covers: () => false,
         add,
         getItems: () => [],
         getSeeds: () => [],
@@ -464,5 +466,16 @@ describe("parseNetworkPatch", () => {
     expect(parseNetworkPatch('{"dhtPort":70000}')).toBeNull();
     expect(parseNetworkPatch('{"interface":""}')).toBeNull();
     expect(parseNetworkPatch('{"interface":"fd00::2"}')).toBeNull();
+  });
+});
+
+describe("extractOnly", () => {
+  it("reads the files, and tells absent from unusable", () => {
+    expect(extractOnly(JSON.stringify({ only: [{ name: "e1.mkv", index: 3 }, { name: "x" }] }))).toEqual([{ name: "e1.mkv", index: 3 }, { name: "x" }]);
+    expect(extractOnly("magnet:?xt=1")).toBeUndefined();
+    expect(extractOnly("{}")).toBeUndefined();
+    for (const only of [[], "e1", [{}], [{ name: "" }], [{ name: "a", index: -1 }], [null]]) {
+      expect(extractOnly(JSON.stringify({ only }))).toBeNull();
+    }
   });
 });

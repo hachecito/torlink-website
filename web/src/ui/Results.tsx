@@ -4,9 +4,9 @@ import { Button } from "./Button";
 
 const seedsLabel = (n: number) => `${n} ${n === 1 ? "seed" : "seeds"}`;
 
-type RowProps = { r: Result; onAdd: (r: Result) => void; busy: boolean; tags?: string[]; notes?: string[]; warning?: string };
+type RowProps = { r: Result; onAdd: (r: Result) => void; busy: boolean; tags?: string[]; notes?: string[]; warning?: string; only?: { label: string; name: string; add: () => void } };
 
-export function ResultRow({ r, onAdd, busy, tags = [], notes = [], warning }: RowProps) {
+export function ResultRow({ r, onAdd, busy, tags = [], notes = [], warning, only }: RowProps) {
   const unknown = healthUnknown(r);
   return (
     <li className="result">
@@ -24,6 +24,7 @@ export function ResultRow({ r, onAdd, busy, tags = [], notes = [], warning }: Ro
           {fmtDate(r.added) && <span>{fmtDate(r.added)}</span>}
           {notes.length > 0 && <span>{notes.join(", ")}</span>}
         </div>
+        {only && <div className="inside">{only.name}</div>}
         {warning && <p className="row-warning">{warning}</p>}
       </div>
       <div className="result-actions">
@@ -33,7 +34,8 @@ export function ResultRow({ r, onAdd, busy, tags = [], notes = [], warning }: Ro
             En mi PC
           </a>
         )}
-        <Button variant="tonal" disabled={busy} onClick={() => onAdd(r)} title="Se descarga en el servidor; luego lo bajas a tu ordenador desde aquí">Descargar</Button>
+        <Button variant={only ? "secondary" : "tonal"} disabled={busy} onClick={() => onAdd(r)} title="Se descarga en el servidor; luego lo bajas a tu ordenador desde aquí">{only ? "Todo" : "Descargar"}</Button>
+        {only && <Button variant="tonal" disabled={busy} onClick={only.add} title="Se descarga en el servidor solo ese archivo, no el resto del torrent">{only.label}</Button>}
       </div>
     </li>
   );

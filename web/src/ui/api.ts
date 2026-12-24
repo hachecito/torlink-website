@@ -11,8 +11,8 @@ export type Result = {
   added?: number;
   healthKnown?: boolean;
 };
-export type Item = { id: string; name: string; status: string; progress: number; peers: number; speed: number };
-export type Seed = { id: string; name: string; status: string; peers: number; uploaded: number };
+export type Item = { id: string; name: string; status: string; progress: number; peers: number; speed: number; only?: string[]; error?: string };
+export type Seed = { id: string; name: string; status: string; peers: number; uploaded: number; only?: string[] };
 export type Entry = { name: string; type: "file" | "dir"; size?: number };
 export type BrowseView = "top" | "48h" | "recent";
 export type SearchDoc = { count: number; sources: Record<string, { ok: boolean }>; results: Result[] };
@@ -50,7 +50,9 @@ export const searchApi = (q: string, category: string, signal: AbortSignal) =>
 // A category's top, last-48-hours or newest rows, no query needed (The Pirate Bay's own lists).
 export const browseApi = (category: string, view: BrowseView, signal: AbortSignal) =>
   call<SearchDoc>(`/api/search?view=${view}${category ? `&category=${category}` : ""}`, { signal });
-export const addApi = (magnet: string) => post("/api/add", { magnet }) as Promise<{ outcome?: string }>;
+// `file` downloads only that file of the torrent.
+export type PackFile = NonNullable<CatalogTorrent["file"]>;
+export const addApi = (magnet: string, file?: PackFile) => post("/api/add", { magnet, file }) as Promise<{ outcome?: string }>;
 export const controlApi = (id: string, action: string) => post("/api/control", { id, action });
 export const downloadsApi = () => call<{ downloads: Item[]; seeds: Seed[] }>("/api/downloads");
 

@@ -710,3 +710,47 @@ describe("TorrentEngine seed checks", () => {
     engine.destroy();
   });
 });
+
+describe("TorrentEngine with chosen files", () => {
+  const file = (path: string) =>
+    Object.assign(new EventEmitter(), { path, name: path, length: 10, downloaded: 0, done: false, select: vi.fn() });
+
+  async function start(only: { name: string }[]) {
+    const { TorrentEngine } = await import("./engine");
+    const engine = new TorrentEngine();
+    const handlers = { onMetadata: vi.fn(), onDone: vi.fn(), onError: vi.fn() };
+    engine.add("id", "magnet:?xt=urn:btih:0", "/nowhere", handlers, undefined, undefined, undefined, only);
+    const files = [file("a"), file("b")];
+    const destroy = vi.fn();
+    const torrent = Object.assign(clients[0]!.torrents[0]!, { files, length: 20, name: "Pack", downloadSpeed: 5, destroy });
+    torrent.emit("metadata");
+    return { engine, handlers, files, torrent, destroy };
+  }
+
+  it("selects those files, and is done when they are, outside webtorrent's own event", async () => {
+    const { engine, handlers, files, torrent } = await start([{ name: "b" }]);
+    expect(clients[0]!.addedOpts[0]).toMatchObject({ deselect: true });
+    expect(files[0]!.select).not.toHaveBeenCalled();
+    expect(files[1]!.select).toHaveBeenCalled();
+    expect(handlers.onMetadata).toHaveBeenCalledWith(expect.objectContaining({ total: 10, files: 1 }));
+    files[1]!.downloaded = 5;
+    expect(engine.stats("id")).toMatchObject({ total: 10, downloaded: 5, progress: 0.5, timeRemaining: 1000 });
+    files[1]!.done = true;
+    files[1]!.emit("done");
+    torrent.emit("ready");
+    expect(handlers.onDone).not.toHaveBeenCalled();
+    await new Promise((r) => setImmediate(r));
+    expect(handlers.onDone).toHaveBeenCalledTimes(1);
+    expect(engine.leftovers("id", ["a", "b"])).toEqual(["a"]);
+    engine.destroy();
+  });
+
+  it("fails, and downloads nothing, when the file is not in the torrent", async () => {
+    const { engine, handlers, files, destroy } = await start([{ name: "zzz" }]);
+    expect(handlers.onError).toHaveBeenCalledWith("that file is not in this torrent");
+    expect(handlers.onMetadata).not.toHaveBeenCalled();
+    expect(files.some((f) => f.select.mock.calls.length > 0)).toBe(false);
+    expect(destroy).toHaveBeenCalled();
+    engine.destroy();
+  });
+});

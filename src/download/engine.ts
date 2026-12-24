@@ -1,4 +1,4 @@
-import WebTorrent, { type Torrent } from "webtorrent";
+import WebTorrent, { type Torrent, type TorrentFile } from "webtorrent";
 import {
   clearBindAddress,
   interfaceNames,
@@ -13,6 +13,7 @@ import {
   type NetworkStatus,
 } from "./network";
 import { cleanText, truncate } from "../util/format";
+import { NOT_IN_TORRENT, leftoverPaths, pickFiles, type WantedFile } from "./partial";
 
 export interface TorrentProgress {
   progress: number;
@@ -85,6 +86,8 @@ interface Registration {
   // from its add, a download from its finish. Holds when its files were last
   // modified as of the last check it passed; empty when that is not known.
   whole?: number[];
+  // Only these files are downloaded (see partial.ts); all of them when absent.
+  only?: WantedFile[];
 }
 
 // How long a torn-down client gets to release its sockets before the next one
@@ -192,9 +195,13 @@ export function applyNetworkPatch(current: NetworkOptions, patch: NetworkPatch):
   return next;
 }
 
+const lengthOf = (files: TorrentFile[]): number => files.reduce((sum, f) => sum + f.length, 0);
+
 export class TorrentEngine {
   private client: WebTorrent | null = null;
   private torrents = new Map<string, Torrent>();
+  // The chosen files of each torrent added with `only`, once its metadata is in.
+  private picked = new WeakMap<Torrent, TorrentFile[]>();
   // Everything add()ed and not yet remove()d, live torrent or not. While the
   // bound interface is down nothing is attached; when it is back, all of this
   // is, with the handlers it was added with.
@@ -459,6 +466,8 @@ export class TorrentEngine {
   // it last ran: the list is when each was last modified as of the last check
   // it passed (onVerified), empty when that is not known. While they still
   // hold, webtorrent takes the files as they are instead of hashing them all.
+  // `only` downloads those files and nothing else; onDone then means they are
+  // whole, not the torrent, and one that is not in the torrent is an error.
   //
   // While the bound interface is down, or a rebuild is in flight, this only
   // records the torrent; it is attached when the client is back.
@@ -470,6 +479,7 @@ export class TorrentEngine {
     announce?: string[],
     isPrivate?: boolean,
     whole?: number[],
+    only?: WantedFile[],
   ): void {
     const reg: Registration = {
       source,
@@ -478,6 +488,7 @@ export class TorrentEngine {
       ...(announce && announce.length > 0 ? { announce } : {}),
       ...(isPrivate ? { private: true } : {}),
       ...(whole ? { whole: allTimes(whole) ? whole : [] } : {}),
+      ...(only ? { only } : {}),
     };
     this.registry.set(id, reg);
     if (!this.online || this.rebuilding) return;
@@ -494,10 +505,10 @@ export class TorrentEngine {
 
   // Every torrent leaves the client through here, so its tracker always hears
   // the stop with the real totals (announceStop).
-  private drop(torrent: Torrent): void {
+  private drop(torrent: Torrent, closed?: () => void): void {
     announceStop(torrent);
     try {
-      torrent.destroy();
+      torrent.destroy(closed);
     } catch {}
   }
 
@@ -525,6 +536,7 @@ export class TorrentEngine {
         ...(reg.announce ? { announce: reg.announce } : {}),
         ...(reg.private ? { private: true } : {}),
         ...(reg.whole?.length ? { fileModtimes: reg.whole } : {}),
+        ...(reg.only ? { deselect: true } : {}),
       };
       torrent = client.add(source, opts);
     } catch (e) {
@@ -541,11 +553,37 @@ export class TorrentEngine {
     else this.checked(id);
 
     const handlers = reg.handlers;
+    // Whole already on disk or whole just now, a partial download ends once.
+    let finished = false;
+    const checkPicked = (): void => {
+      const picked = this.picked.get(torrent);
+      if (finished || !picked?.every((f) => f.done) || this.torrents.get(id) !== torrent) return;
+      finished = true;
+      // Not from inside webtorrent's own event: it is still going through the
+      // files, and the answer to this is to take the torrent down.
+      setImmediate(() => {
+        if (this.torrents.get(id) === torrent) handlers.onDone?.();
+      });
+    };
     torrent.on("metadata", () => {
+      let files = torrent.files ?? [];
+      if (reg.only) {
+        const picked = pickFiles(files, reg.only);
+        if (!picked) {
+          torrent.emit("error", new Error(NOT_IN_TORRENT));
+          return;
+        }
+        files = picked;
+        this.picked.set(torrent, picked);
+        for (const f of picked) {
+          f.on("done", checkPicked);
+          f.select();
+        }
+      }
       handlers.onMetadata?.({
         name: torrent.name,
-        total: torrent.length,
-        files: torrent.files?.length ?? 0,
+        total: reg.only ? lengthOf(files) : torrent.length,
+        files: files.length,
         torrentFile: torrent.torrentFile,
         ...(torrent.private ? { private: true } : {}),
       });
@@ -553,8 +591,10 @@ export class TorrentEngine {
     torrent.on("ready", () => {
       handlers.onReady?.();
       if (this.torrents.get(id) === torrent) this.checked(id);
+      if (reg.only) checkPicked();
     });
     torrent.on("done", () => {
+      if (reg.only) return; // its files said so already
       muteRepeatCompleted(torrent);
       // A finished torrent is a complete, verified torrent: keep it alive so it
       // can seed. The queue owns its lifetime from here (remove/destroy).
@@ -636,6 +676,14 @@ export class TorrentEngine {
     return (this.torrents.get(id)?.files ?? []).map((file) => file.path);
   }
 
+  // What a download of chosen files leaves around them (leftoverPaths). Ask
+  // before remove(): it reads the live torrent.
+  leftovers(id: string, fresh: string[]): string[] {
+    const t = this.torrents.get(id);
+    const picked = t && this.picked.get(t);
+    return picked ? leftoverPaths(t.files, picked, fresh) : [];
+  }
+
   stats(id: string): TorrentProgress | null {
     const t = this.torrents.get(id);
     if (!t) return null;
@@ -660,6 +708,13 @@ export class TorrentEngine {
       peers = t.numPeers || 0;
       timeRemaining = typeof t.timeRemaining === "number" && !isNaN(t.timeRemaining) ? t.timeRemaining : Infinity;
       name = t.name || "";
+      const picked = this.picked.get(t);
+      if (picked) {
+        total = lengthOf(picked);
+        downloaded = picked.reduce((sum, f) => sum + f.downloaded, 0);
+        progress = total > 0 ? downloaded / total : 0;
+        timeRemaining = speed > 0 ? ((total - downloaded) / speed) * 1000 : Infinity;
+      }
     } catch {
       // Every stat is read inside this try on purpose: webtorrent getters can
       // throw before metadata parses and on a torrent in an error state, and
@@ -680,11 +735,12 @@ export class TorrentEngine {
     };
   }
 
-  remove(id: string): void {
+  // `closed` runs once its files are closed and nothing more can be written.
+  remove(id: string, closed?: () => void): void {
     this.registry.delete(id);
     const t = this.torrents.get(id);
     this.torrents.delete(id);
-    if (t) this.drop(t);
+    if (t) this.drop(t, closed);
     this.waiting = this.waiting.filter((waiting) => waiting !== id);
     this.checked(id);
   }

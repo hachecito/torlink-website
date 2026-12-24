@@ -5,6 +5,11 @@ declare module "webtorrent" {
     name: string;
     path: string;
     length: number;
+    downloaded: number;
+    done: boolean;
+    select(priority?: number): void;
+    // Raised once, when its last piece is verified.
+    on(event: "done", listener: () => void): this;
   }
 
   interface Wire {
@@ -61,6 +66,8 @@ declare module "webtorrent" {
     // What getFileModtimes gave when the torrent was last whole. While every
     // file still matches, the data on disk is taken as it is, not hashed.
     fileModtimes?: number[];
+    // Start with nothing chosen; files are then picked with file.select().
+    deselect?: boolean;
   }
 
   interface WebTorrentOptions {

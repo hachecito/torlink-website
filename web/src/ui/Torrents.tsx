@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { torrentsApi, type CatalogTorrent, type Kind } from "./api";
+import { torrentsApi, type CatalogTorrent, type Kind, type PackFile } from "./api";
 import { ResultRow } from "./Results";
 
 const QUALITIES: { v: CatalogTorrent["quality"] | ""; l: string }[] = [
@@ -13,7 +13,7 @@ type Props = {
   video: string;
   episodic: boolean;
   adding: Set<string>;
-  onAdd: (magnet: string, name: string, key: string) => void;
+  onAdd: (magnet: string, name: string, key: string, file?: PackFile) => void;
 };
 
 // The torrents of one movie or episode. It stays mounted from one episode to the
@@ -70,10 +70,10 @@ export function Torrents({ kind, video, episodic, adding, onAdd }: Props) {
       {episodic && (
         <div className="seg pack-switch" role="group" aria-label="Qué descargar">
           <button type="button" className={packs ? "" : "on"} aria-pressed={!packs} onClick={() => setPacks(false)}>
-            Solo este capítulo <span className="muted">{visible.filter((t) => !t.multi).length}</span>
+            Capítulos sueltos <span className="muted">{visible.filter((t) => !t.multi).length}</span>
           </button>
           <button type="button" className={packs ? "on" : ""} aria-pressed={packs} onClick={() => setPacks(true)}>
-            Temporada o pack <span className="muted">{visible.filter((t) => t.multi).length}</span>
+            Dentro de un pack <span className="muted">{visible.filter((t) => t.multi).length}</span>
           </button>
         </div>
       )}
@@ -96,7 +96,7 @@ export function Torrents({ kind, video, episodic, adding, onAdd }: Props) {
       </div>
 
       {episodic && packs && shown.length > 0 && (
-        <p className="row-warning">Se descarga el pack entero, no solo este capítulo. El tamaño que ves es el del capítulo.</p>
+        <p className="row-warning">El tamaño que ves es el del capítulo; el pack entero ocupa más. «En mi PC» abre siempre el pack entero.</p>
       )}
       <p className="muted small count-line">
         Torrentio: {shown.length} de {all.length}{hidden > 0 && `, ${hidden} sin seeds ocultos`}
@@ -106,8 +106,9 @@ export function Torrents({ kind, video, episodic, adding, onAdd }: Props) {
         <ul className="results">
           {shown.map((t) => (
             <ResultRow key={t.infoHash} r={t} busy={adding.has(t.infoHash)} onAdd={(x) => onAdd(x.magnet, x.name, x.infoHash)}
+              only={t.multi && t.file ? { label: episodic ? "Solo el capítulo" : "Solo la película", name: t.file.name, add: () => onAdd(t.magnet, t.name, t.infoHash, t.file) } : undefined}
               tags={t.tags} notes={t.langs}
-              warning={!episodic && t.multi ? "Trae más archivos: se descarga el torrent entero, que puede ocupar más de lo indicado." : undefined} />
+              warning={!episodic && t.multi ? "Trae más archivos. El tamaño es el de la película." : undefined} />
           ))}
         </ul>
       ) : (

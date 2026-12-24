@@ -1,4 +1,5 @@
 import type { SourceId } from "../sources/types";
+import type { WantedFile } from "./partial";
 
 // "queued" = waiting for a free download slot (see TORLINK_MAX_DOWNLOADS). Unlike
 // "paused" (an explicit user action) a queued item is started automatically as
@@ -45,6 +46,14 @@ export interface QueueItem {
   // from one, else from its metadata once that arrives. Carried into history,
   // so it holds while seeding too.
   private?: boolean;
+  // Only these of the torrent's files, when it was not asked for whole (see
+  // partial.ts). Such a download is never shared once it ends: most of the
+  // torrent is not here.
+  only?: WantedFile[];
+  // With chosen files, now or in an earlier download of the same torrent: the
+  // torrent's files that were not on disk when this one started. Those are its
+  // own to clear; any other was there before it.
+  fresh?: string[];
   // What its tracker said when it last turned an announce down, gone once one
   // is accepted. Private torrents only, and never carried across a start.
   trackerError?: string;

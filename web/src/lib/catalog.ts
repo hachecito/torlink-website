@@ -43,6 +43,8 @@ export type CatalogTorrent = {
   langs: string[];
   // The torrent holds more than what was asked for; the size is that of the one video.
   multi: boolean;
+  // Which file of the torrent the video is, when it holds others too.
+  file?: { name: string; index?: number };
 };
 
 // ---- fetching, with a short memory so going back and forth does not ask again ----
@@ -142,6 +144,8 @@ export function parseStream(raw: unknown, videoId = ""): CatalogTorrent | null {
   const size = /💾\s*([\d.]+)\s*(KB|MB|GB|TB)/u.exec(stats);
   const site = /⚙\uFE0F?\s*(.+)$/u.exec(stats);
   const notes = at < 0 ? [] : lines.slice(at + 1).flatMap((l) => l.split("/")).map((l) => l.trim()).filter(Boolean);
+  const inside = at > 1 ? text((s.behaviorHints as Record<string, unknown> | undefined)?.filename) || lines[1]!.split("/").pop()! : "";
+  const index = Number.isInteger(s.fileIdx) ? { index: s.fileIdx as number } : {};
   const label = text(s.name).split("\n").slice(1).join(" ").trim();
   return {
     infoHash,
@@ -160,6 +164,7 @@ export function parseStream(raw: unknown, videoId = ""): CatalogTorrent | null {
     tags: label ? [label.replace(/^4k\b/i, "4K")] : [],
     langs: [...new Set(notes.flatMap((n) => LANGS[n] ?? []))],
     multi: at > 1 && !namesOneEpisode(name, videoId),
+    ...(inside ? { file: { name: inside, ...index } } : {}),
   };
 }
 

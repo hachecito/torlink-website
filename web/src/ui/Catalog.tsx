@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { catalogApi, type CatalogList, type Kind, type Period, type Title } from "./api";
+import { catalogApi, type CatalogList, type Kind, type PackFile, type Period, type Title } from "./api";
 import { Button } from "./Button";
 import { Poster, TitleView } from "./TitleView";
 import { plainClick, routeUrl, type Route } from "./route";
@@ -22,7 +22,7 @@ type Props = {
   route: Route;
   go: (r: Route) => void;
   adding: Set<string>;
-  onAdd: (magnet: string, name: string, key: string) => void;
+  onAdd: (magnet: string, name: string, key: string, file?: PackFile) => void;
 };
 
 export function Catalog({ hidden, q, route, go, adding, onAdd }: Props) {

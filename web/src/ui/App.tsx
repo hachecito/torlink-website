@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Toaster, sileo } from "sileo";
 import {
   addApi, browseApi, controlApi, downloadsApi, healthUnknown, searchApi, sourceLabel,
-  type BrowseView, type Item, type Result, type Seed,
+  type BrowseView, type Item, type PackFile, type Result, type Seed,
 } from "./api";
 import { SORTS, sortResults, type Dir, type SortKey } from "./sort";
 import { ResultRow } from "./Results";
@@ -114,12 +114,12 @@ export default function App() {
   }, []);
 
   // ---- actions ----
-  const add = useCallback(async (magnet: string, name: string, key: string) => {
+  const add = useCallback(async (magnet: string, name: string, key: string, file?: PackFile) => {
     setAdding((s) => new Set(s).add(key));
     try {
-      const r = await addApi(magnet);
-      if (r.outcome === "added") sileo.success({ title: "Descarga añadida", description: name, duration: 4000 });
-      else sileo.info({ title: "Ya estaba en la lista", description: name, duration: 4000 });
+      const r = await addApi(magnet, file);
+      if (r.outcome === "added") sileo.success({ title: "Descarga añadida", description: file?.name ?? name, duration: 4000 });
+      else sileo.info({ title: "Ya estaba en la lista", description: file?.name ?? name, duration: 4000 });
       void refresh();
     } catch (e) {
       sileo.error({ title: "No se pudo añadir", description: msg(e) });
