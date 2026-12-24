@@ -27,8 +27,8 @@ export const PERIODS: Record<string, string> = {
 export type Title = { id: string; name: string; year: string; rating: string; poster: string };
 export type Episode = { id: string; season: number; number: number; name: string; released: string };
 // No episodes means the title is one video: a movie, or an anime movie.
-// background is a wide picture; the lesser known anime has none.
-export type TitleDetail = Title & { background: string; runtime: string; genres: string[]; description: string; episodes: Episode[] };
+// background is a wide picture and logo the name drawn as in the poster; the lesser known anime has none.
+export type TitleDetail = Title & { background: string; logo: string; runtime: string; genres: string[]; description: string; episodes: Episode[] };
 export type Quality = "4k" | "1080p" | "720p" | "other";
 export type CatalogTorrent = {
   infoHash: string;
@@ -210,6 +210,7 @@ export async function titleDetail(kind: Kind, id: string): Promise<TitleDetail |
   return {
     ...t,
     background: picture(meta!.background),
+    logo: picture(meta!.logo),
     runtime: text(meta!.runtime),
     genres: list(meta!.genres ?? meta!.genre).map(text).filter(Boolean),
     description: text(meta!.description),

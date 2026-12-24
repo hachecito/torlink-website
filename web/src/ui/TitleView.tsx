@@ -52,6 +52,7 @@ export function TitleView({ route, go, adding, onAdd }: Props) {
   const [tries, setTries] = useState(0);
   const [full, setFull] = useState(false);
   const [noBanner, setNoBanner] = useState(false);
+  const [noLogo, setNoLogo] = useState(false);
   const [groupKey, setGroupKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -70,8 +71,9 @@ export function TitleView({ route, go, adding, onAdd }: Props) {
   const group = groups.find((g) => (groupKey ? g.key === groupKey : ep && g.episodes.some((e) => e.id === ep))) ?? groups[0];
   // One video: a movie. Its torrents do not need the details, so they are asked for at once.
   const video = kind === "movie" ? id : ep ?? (title && episodes.length === 0 ? id : null);
-  // With a wide picture behind, the poster would say the same thing twice.
   const banner = !!title?.background && !noBanner;
+  // The logo already says the name; without one, the poster and the name in text.
+  const logo = !!title?.logo && !noLogo;
   const toEpisode = (e: Episode): Route => ({ ...route, ep: e.id });
   const open = (e: Episode) => {
     setGroupKey(groups.find((g) => g.episodes.includes(e))?.key ?? null);
@@ -93,10 +95,10 @@ export function TitleView({ route, go, adding, onAdd }: Props) {
       {error && <p className="muted">No se pudo cargar la ficha: {error}. <button type="button" className="link" onClick={() => setTries(tries + 1)}>Reintentar</button></p>}
 
       {title && (
-        <div className={"title-head" + (banner ? "" : " with-poster")}>
-          {!banner && <Poster title={title} />}
+        <div className={"title-head" + (logo ? "" : " with-poster")}>
+          {!logo && <Poster title={title} />}
           <div className="title-info">
-            <h2>{title.name}</h2>
+            <h2>{logo ? <img className="title-logo" src={title.logo} alt={title.name} referrerPolicy="no-referrer" onError={() => setNoLogo(true)} /> : title.name}</h2>
             {ep ? (
               <>
                 <p className="episode-title">{episode ? `${episode.season === 0 ? "Especial" : kind === "series" ? `Temporada ${episode.season}, capítulo` : "Capítulo"} ${episode.number}${named(episode) && `: ${named(episode)}`}` : "Capítulo"}</p>
