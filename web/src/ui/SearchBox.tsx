@@ -27,10 +27,8 @@ export function SearchBox({ big, query, setQuery, onSubmit, searching, placehold
         <input ref={inputRef} type="text" value={query} onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); }}
           placeholder={placeholder} aria-label={placeholder} autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" />
-        {query ? (
+        {query && (
           <button type="button" className="search-clear" aria-label="Borrar búsqueda" onClick={() => { setQuery(""); inputRef.current?.focus(); }}><Icon name="x" size={16} /></button>
-        ) : (
-          <kbd aria-hidden="true">/</kbd>
         )}
       </div>
       {categories && <Select bare label="Categoría" options={categories} value={category} onPick={onCategory} />}

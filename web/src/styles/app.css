@@ -191,8 +191,6 @@ input::placeholder { color: var(--text-3); opacity: 1; }
 .search-field { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 13px; }
 .search-field > .icon { color: var(--text-2); transition: color var(--state); }
 .search input { flex: 1; min-width: 0; align-self: stretch; padding: 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: var(--fs-lg); }
-.search kbd { min-width: 24px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text-2); font: inherit; font-size: var(--fs-sm); line-height: 22px; text-align: center; }
-.search input:focus ~ kbd { display: none; }
 .search-clear { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; transition: background-color var(--state), color var(--state); }
 .search-clear:hover { background: var(--hover); color: var(--text); }
 .category { position: relative; align-self: stretch; padding-left: 8px; }
@@ -393,7 +391,6 @@ input::placeholder { color: var(--text-3); opacity: 1; }
   .title-info h2 { font-size: 2.125rem; }
   .home { gap: 16px; padding-top: max(24px, calc(42dvh - 100px)); }
   .is-home .dama img { object-position: 54% 10%; }
-  .search kbd { display: none; }
   .modes { height: 36px; }
   .topbar .modes > * { padding: 0 8px; font-size: var(--fs-sm); }
   .topbar .logout .btn { padding: 0 8px; }
