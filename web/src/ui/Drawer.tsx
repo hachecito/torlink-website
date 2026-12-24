@@ -3,7 +3,8 @@ import { type Item, type Seed } from "./api";
 import { fmtBytes } from "./format";
 import { FileTree } from "./FileTree";
 import { Button } from "./Button";
-import { GlowProgress } from "./Progress";
+import { Icon } from "./Icons";
+import { Progress } from "./Progress";
 import { zipPath } from "./api";
 
 const STATUS: Record<string, string> = {
@@ -22,11 +23,11 @@ type Props = {
   onDelete: (id: string, name: string) => void;
   onUndo: (id: string) => void;
   open: boolean;
-  onClose: () => void;
+  onToggle: () => void;
   error: string | null;
 };
 
-export function Drawer({ active, seeds, pending, onControl, onDelete, onUndo, open, onClose, error }: Props) {
+export function Drawer({ active, seeds, pending, onControl, onDelete, onUndo, open, onToggle, error }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggle = (id: string) =>
     setExpanded((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -35,8 +36,12 @@ export function Drawer({ active, seeds, pending, onControl, onDelete, onUndo, op
     <aside className={"drawer" + (open ? " open" : "")} aria-label="Descargas">
       <header className="drawer-head">
         <h2>Descargas</h2>
-        <Button variant="ghost" size="sm" className="sheet-close" onClick={onClose}>Cerrar</Button>
+        <span className="count count-on only-narrow">{active.length + seeds.length}</span>
+        <span className="muted small only-narrow drawer-sum">En curso {active.length} · Servidor {seeds.length}</span>
+        {/* On a phone the whole head opens and closes the sheet. */}
+        <button type="button" className="sheet-toggle only-narrow" aria-expanded={open} aria-label={open ? "Cerrar descargas" : "Abrir descargas"} onClick={onToggle} />
       </header>
+      <div className="drawer-body">
       {error && <div className="notice">{error}</div>}
 
       <section>
@@ -49,11 +54,10 @@ export function Drawer({ active, seeds, pending, onControl, onDelete, onUndo, op
             <div className={"item" + (gone ? " pending" : "")} key={it.id}>
               <div className="name">{it.name}</div>
               <Only files={it.only} />
-              <div className="meta">
-                <span>{statusLabel(it.status)}</span><span>{fmtBytes(it.speed)}/s</span><span>{it.peers} peers</span>
-                {it.error && <span>{it.error}</span>}
-              </div>
-              <GlowProgress pct={pct} />
+              <p className="muted small">
+                {[statusLabel(it.status), it.status === "downloading" && `${fmtBytes(it.speed)}/s`, it.status === "downloading" && `${it.peers} peers`, `${pct}%`, it.error].filter(Boolean).join(" · ")}
+              </p>
+              <Progress pct={pct} />
               <div className="actions">
                 {gone ? (
                   <Button size="sm" onClick={() => onUndo(it.id)}>Deshacer</Button>
@@ -81,17 +85,15 @@ export function Drawer({ active, seeds, pending, onControl, onDelete, onUndo, op
             <div className={"item" + (gone ? " pending" : "")} key={s.id}>
               <div className="name">{s.name}</div>
               <Only files={s.only} />
-              <div className="meta">
-                {s.only
-                  ? <span title="Solo está parte del torrent, así que no se comparte">Descargado</span>
-                  : <><span>{statusLabel(s.status)}</span><span>{s.peers} peers</span><span>Subido {fmtBytes(s.uploaded)}</span></>}
-              </div>
+              <p className="muted small" title={s.only && "Solo está parte del torrent, así que no se comparte"}>
+                {s.only ? "Descargado" : [statusLabel(s.status), `${s.peers} peers`, s.uploaded > 0 && `Subido ${fmtBytes(s.uploaded)}`].filter(Boolean).join(" · ")}
+              </p>
               <div className="actions">
                 {gone ? (
                   <Button size="sm" onClick={() => onUndo(s.id)}>Deshacer</Button>
                 ) : (
                   <>
-                    <a className="btn btn-tonal btn-sm" href={zipPath([s.name])} download>Descargar todo</a>
+                    <a className="btn btn-tonal btn-sm" href={zipPath([s.name])} download><Icon name="download" size={16} />Descargar todo</a>
                     <Button size="sm" onClick={() => toggle(s.id)} aria-expanded={expanded.has(s.id)}>Archivos</Button>
                     {!s.only && (
                       <Button size="sm" onClick={() => onControl(s.id, seeding ? "stop-seed" : "start-seed")}>
@@ -107,6 +109,7 @@ export function Drawer({ active, seeds, pending, onControl, onDelete, onUndo, op
           );
         })}
       </section>
+      </div>
     </aside>
   );
 }

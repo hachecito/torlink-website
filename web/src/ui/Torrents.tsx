@@ -1,12 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { torrentsApi, type CatalogTorrent, type Kind, type PackFile } from "./api";
+import { Button } from "./Button";
+import { Icon } from "./Icons";
+import { Select } from "./Select";
 import { ResultRow } from "./Results";
 
 const QUALITIES: { v: CatalogTorrent["quality"] | ""; l: string }[] = [
   { v: "", l: "Todas" }, { v: "4k", l: "4K" }, { v: "1080p", l: "1080p" }, { v: "720p", l: "720p" }, { v: "other", l: "Otras" },
 ];
+const ORDERS = [{ v: "seeds", l: "Más seeds primero" }, { v: "size", l: "Más grandes primero" }];
 const dead = (t: CatalogTorrent) => t.healthKnown && t.seeders === 0;
 const none: CatalogTorrent[] = [];
+// Only the first few languages fit in a row: the one asked for leads, then the Spanish ones.
+const langsFirst = (t: CatalogTorrent, lang: string) => {
+  const rank = (l: string) => [lang, "Español", "Latino"].indexOf(l) >>> 0;
+  return [...t.langs].sort((a, b) => rank(a) - rank(b));
+};
 
 type Props = {
   kind: Kind;
@@ -66,7 +75,7 @@ export function Torrents({ kind, video, episodic, adding, onAdd }: Props) {
   if (all.length === 0) return <p className="muted">Torrentio todavía no tiene torrents de {episodic ? "este capítulo" : "este título"}.</p>;
 
   return (
-    <>
+    <div className="stack">
       {episodic && (
         <div className="seg pack-switch" role="group" aria-label="Qué descargar">
           <button type="button" className={packs ? "" : "on"} aria-pressed={!packs} onClick={() => setPacks(false)}>
@@ -83,22 +92,19 @@ export function Torrents({ kind, video, episodic, adding, onAdd }: Props) {
             <button key={x.v} type="button" className={x.v === quality ? "on" : ""} aria-pressed={x.v === quality} onClick={() => setQuality(x.v)}>{x.l}</button>
           ))}
         </div>
-        <select value={lang} onChange={(e) => pickLang(e.target.value)} aria-label="Idioma">
-          <option value="">Cualquier idioma</option>
-          {lang && !langs.some(([l]) => l === lang) && <option value={lang}>{lang} (0)</option>}
-          {langs.map(([l, n]) => <option key={l} value={l}>{l} ({n})</option>)}
-        </select>
-        <select value={bySize ? "size" : "seeds"} onChange={(e) => setBySize(e.target.value === "size")} aria-label="Ordenar por">
-          <option value="seeds">Más seeds primero</option>
-          <option value="size">Más grandes primero</option>
-        </select>
-        <button type="button" className={"chip-btn" + (hideDead ? " on" : "")} aria-pressed={hideDead} onClick={() => setHideDead(!hideDead)}>Ocultar sin seeds</button>
+        <Select label="Idioma" value={lang} onPick={pickLang} options={[
+          { v: "", l: "Cualquier idioma" },
+          ...(lang && !langs.some(([l]) => l === lang) ? [{ v: lang, l: `${lang} (0)` }] : []),
+          ...langs.map(([l, n]) => ({ v: l, l: `${l} (${n})` })),
+        ]} />
+        <Select label="Ordenar por" options={ORDERS} value={bySize ? "size" : "seeds"} onPick={(v) => setBySize(v === "size")} />
+        <Button variant={hideDead ? "tonal" : "secondary"} aria-pressed={hideDead} onClick={() => setHideDead(!hideDead)}>Ocultar sin seeds</Button>
       </div>
 
       {episodic && packs && shown.length > 0 && (
-        <p className="row-warning">El tamaño que ves es el del capítulo; el pack entero ocupa más. «En mi PC» abre siempre el pack entero.</p>
+        <p className="row-warning"><Icon name="warning" size={16} />El tamaño que ves es el del capítulo; el pack entero ocupa más. «En mi PC» abre siempre el pack entero.</p>
       )}
-      <p className="muted small count-line">
+      <p className="muted">
         Torrentio: {shown.length} de {all.length}{hidden > 0 && `, ${hidden} sin seeds ocultos`}
       </p>
 
@@ -107,7 +113,7 @@ export function Torrents({ kind, video, episodic, adding, onAdd }: Props) {
           {shown.map((t) => (
             <ResultRow key={t.infoHash} r={t} busy={adding.has(t.infoHash)} onAdd={(x) => onAdd(x.magnet, x.name, x.infoHash)}
               only={t.multi && t.file ? { label: episodic ? "Solo el capítulo" : "Solo la película", name: t.file.name, add: () => onAdd(t.magnet, t.name, t.infoHash, t.file) } : undefined}
-              tags={t.tags} notes={t.langs}
+              tags={t.tags} notes={langsFirst(t, lang)}
               warning={!episodic && t.multi ? "Trae más archivos. El tamaño es el de la película." : undefined} />
           ))}
         </ul>
@@ -121,6 +127,6 @@ export function Torrents({ kind, video, episodic, adding, onAdd }: Props) {
           {(quality || lang) && <button type="button" className="link" onClick={() => { setQuality(""); pickLang(""); }}>quitar calidad e idioma</button>}
         </p>
       )}
-    </>
+    </div>
   );
 }

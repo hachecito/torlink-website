@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { Toaster, sileo } from "sileo";
 import {
   addApi, browseApi, controlApi, downloadsApi, healthUnknown, searchApi, sourceLabel,
@@ -8,7 +9,7 @@ import { SORTS, sortResults, type Dir, type SortKey } from "./sort";
 import { ResultRow } from "./Results";
 import { Drawer } from "./Drawer";
 import { Button } from "./Button";
-import { Icon } from "./Icons";
+import { SearchBox, isTorrentLink } from "./SearchBox";
 import { Catalog, KINDS } from "./Catalog";
 import { HOME, plainClick, routeUrl, useRoute, type Route } from "./route";
 
@@ -29,6 +30,12 @@ const isDead = (r: Result) => !healthUnknown(r) && r.seeders === 0;
 // Delete is deferred this long so the toast's Undo is real; closing the tab inside the window deletes nothing.
 const UNDO_MS = 8000;
 
+// The search box travels between the start page and the top bar (styles: view-transition-name).
+function travel(change: () => void) {
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) change();
+  else document.startViewTransition(() => flushSync(change));
+}
+
 const msg = (e: unknown) => (e instanceof Error ? e.message : "error desconocido");
 
 export default function App() {
@@ -48,6 +55,8 @@ export default function App() {
   const [sortKey, setSortKey] = useState<SortKey>("seeders");
   const [dir, setDir] = useState<Dir>("desc");
   const [adding, setAdding] = useState<Set<string>>(new Set());
+  const hasResults = useRef(false);
+  hasResults.current = results !== null;
   const [view, setView] = useState<BrowseView | null>(null);
   const [hideDead, setHideDead] = useState(true);
   const [listing, setListing] = useState<"browse" | "search">("browse");
@@ -100,9 +109,10 @@ export default function App() {
     return () => mq.removeEventListener("change", on);
   }, []);
 
-  // "/" focuses the search box
+  // "/" focuses the search box, Escape closes the downloads
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSheet(false);
       const t = e.target as HTMLElement;
       if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(t.tagName)) {
         e.preventDefault();
@@ -184,61 +194,54 @@ export default function App() {
     } catch (err) {
       if ((err as Error).name === "AbortError") return;
       sileo.error({ title: "No se pudo cargar la lista", description: msg(err) });
+      if (!hasResults.current) setView(null); // back to the start page, where it can be asked for again
     }
     setSearching(false);
   }, []);
 
   const empty = query.trim() === "";
   useEffect(() => {
-    if (empty && view) void loadBrowse(category, view);
-  }, [empty, category, view, loadBrowse]);
+    if (view) void loadBrowse(category, view);
+  }, [category, view, loadBrowse]);
 
   // The logo: back to the empty start page.
   const goHome = useCallback(() => {
     abortRef.current?.abort();
-    setQuery("");
-    setView(null);
-    setResults(null);
-    setListing("browse");
-    setSearching(false);
-    setFilter("");
-    setSourceOff(new Set());
-    setCategory("");
-    setCatalogQuery("");
-    go(HOME);
+    travel(() => {
+      setQuery("");
+      setView(null);
+      setResults(null);
+      setListing("browse");
+      setSearching(false);
+      setFilter("");
+      setSourceOff(new Set());
+      setCategory("");
+      setCatalogQuery("");
+      setSheet(false);
+      go(HOME);
+    });
     window.scrollTo({ top: 0 });
   }, [go]);
 
   // What is typed goes along, so a title one service misses can be tried in the other.
   const switchMode = useCallback((mode: Route["mode"]) => {
-    if (mode === "catalog") setCatalogQuery(query.trim().length >= 2 ? query.trim() : "");
-    go({ mode, kind: lastKind.current, id: null, ep: null });
+    travel(() => {
+      setSheet(false);
+      if (mode === "catalog") setCatalogQuery(query.trim().length >= 2 ? query.trim() : "");
+      go({ mode, kind: lastKind.current, id: null, ep: null });
+    });
   }, [go, query]);
 
   useEffect(() => { if (empty) setCatalogQuery(""); }, [empty]);
 
-  const runSearch = useCallback(async (e?: FormEvent) => {
-    e?.preventDefault();
-    const q = query.trim();
-    if (!q) return;
-    if (/^magnet:\?/i.test(q) || /^[0-9a-f]{40}$/i.test(q)) {
-      void add(q, "magnet pegado", "paste");
-      setQuery("");
-      return;
-    }
-    if (q.length < 2) return;
-    if (inCatalog) {
-      setCatalogQuery(q);
-      go({ mode: "catalog", kind: route.kind, id: null, ep: null });
-      window.scrollTo({ top: 0 });
-      return;
-    }
+  const searchFor = useCallback(async (q: string, cat: string) => {
     abortRef.current?.abort(); // a newer search replaces the old one (the server kills its child too)
     const ctl = new AbortController();
     abortRef.current = ctl;
-    setSearching(true);
+    travel(() => { setSearching(true); setSheet(false); });
+    window.scrollTo({ top: 0 });
     try {
-      const d = await searchApi(q, category, ctl.signal);
+      const d = await searchApi(q, cat, ctl.signal);
       setResults(d.results);
       setListing("search");
       setView(null);
@@ -254,7 +257,32 @@ export default function App() {
       else return;
     }
     setSearching(false);
-  }, [query, category, add, inCatalog, route.kind, go]);
+  }, []);
+
+  const runSearch = useCallback((e: FormEvent) => {
+    e.preventDefault();
+    const q = query.trim();
+    if (!q) return;
+    if (isTorrentLink(q)) {
+      void add(q, "magnet pegado", "paste");
+      setQuery("");
+      return;
+    }
+    if (q.length < 2) return;
+    if (inCatalog) {
+      setCatalogQuery(q);
+      go({ mode: "catalog", kind: route.kind, id: null, ep: null });
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    void searchFor(q, category);
+  }, [query, category, add, inCatalog, route.kind, go, searchFor]);
+
+  // With results on screen, another category repeats what was asked in it.
+  const pickCategory = useCallback((cat: string) => {
+    setCategory(cat);
+    if (listing === "search" && results !== null) void searchFor(query.trim() || lastQuery, cat);
+  }, [listing, results, query, lastQuery, searchFor]);
 
   // ---- derived list: instant, client-side ----
   const sources = useMemo(() => {
@@ -273,139 +301,124 @@ export default function App() {
 
   const categoryLabel = CATEGORIES.find((c) => c.v === category)?.l ?? "Todo";
   const viewLabel = VIEWS.find((x) => x.v === view)?.l ?? "";
-  const started = view !== null;
+  const home = !inCatalog && results === null && !searching;
 
   const flipSort = (k: SortKey) => {
     if (k === sortKey) setDir(dir === "desc" ? "asc" : "desc");
     else { setSortKey(k); setDir(k === "name" || k === "source" ? "asc" : "desc"); }
   };
 
+  const modes = (
+    <nav className="seg modes" aria-label="Servicio">
+      {MODES.map((m) => (
+        <a key={m.v} href={routeUrl({ mode: m.v, kind: lastKind.current, id: null, ep: null })} title={m.hint} className={m.v === route.mode ? "on" : ""} aria-current={m.v === route.mode ? "page" : undefined}
+          onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); switchMode(m.v); }}>
+          {m.l}
+        </a>
+      ))}
+    </nav>
+  );
+  const search = (
+    <SearchBox big={home} query={query} setQuery={setQuery} onSubmit={runSearch} searching={searching && !inCatalog} inputRef={searchRef}
+      placeholder={inCatalog ? `Buscar en ${KINDS.find((k) => k.v === route.kind)!.l}` : "Buscar o pegar un magnet"}
+      categories={inCatalog ? undefined : CATEGORIES} category={category} onCategory={pickCategory} />
+  );
+
   return (
-    <div className="shell">
-      <Toaster position={wide ? "bottom-center" : "top-center"} theme="light" offset={{ top: 16, bottom: 20 }} options={{ fill: "#232326", roundness: 20 }} />
+    <div className={"shell" + (home ? " is-home" : "")}>
+      <Toaster position={wide ? "bottom-center" : "top-center"} theme="light" offset={{ top: 16, bottom: 20 }} options={{ fill: "#1D1B27", roundness: 20 }} />
+      {home ? <div className="dama" aria-hidden="true"><img src="/dama.webp" alt="" /></div> : <div className="glows" aria-hidden="true" />}
 
       <header className="topbar"><div className="topbar-in">
         <h1 className="brand">
           <a href="/" aria-label="torlink, inicio" onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); goHome(); }}>
-            <img src="/logo.png" alt="" width="38" height="38" /><span>torlink</span>
+            <img src="/logo.png" alt="" width="28" height="28" /><span>torlink</span>
           </a>
         </h1>
-        <nav className="seg modes" aria-label="Servicio">
-          {MODES.map((m) => (
-            <a key={m.v} href={routeUrl({ mode: m.v, kind: lastKind.current, id: null, ep: null })} title={m.hint} className={m.v === route.mode ? "on" : ""} aria-current={m.v === route.mode ? "page" : undefined}
-              onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); switchMode(m.v); }}>
-              {m.l}
-            </a>
-          ))}
-        </nav>
-        <form className="search" onSubmit={runSearch} role="search">
-          <div className="field">
-            <span className="field-icon"><Icon name="search" /></span>
-            <input
-              ref={searchRef}
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); }}
-              placeholder={inCatalog ? `Buscar en ${KINDS.find((k) => k.v === route.kind)!.l}   ( / )` : "Buscar o pegar un magnet   ( / )"}
-              autoComplete="off"
-              aria-label="Buscar"
-            />
-            <button type="button" className={"clear" + (query ? " show" : "")} aria-label="Borrar búsqueda" tabIndex={query ? 0 : -1}
-              onClick={() => { setQuery(""); searchRef.current?.focus(); }}>
-              <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-            </button>
-          </div>
-          {!inCatalog && (
-            <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Categoría">
-              {CATEGORIES.map((c) => <option key={c.v} value={c.v}>{c.l}</option>)}
-            </select>
-          )}
-          <Button type="submit" variant="primary" disabled={searching}>{searching ? "Buscando…" : "Buscar"}</Button>
-        </form>
-        <form method="post" action="/api/logout"><Button type="submit" variant="ghost">Salir</Button></form>
-        </div></header>
+        {home ? (
+          <Button className="open-downloads" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>
+            Descargas <span className="count count-on">{active.length + seeds.length}</span>
+          </Button>
+        ) : <>{modes}{search}</>}
+        <form className="logout" method="post" action="/api/logout"><Button type="submit" variant="ghost">Salir</Button></form>
+      </div></header>
 
       <div className="layout">
         <main className="main">
           {opened.current && <Catalog hidden={!inCatalog} q={catalogQuery} route={route} go={go} adding={adding} onAdd={add} />}
-          <div hidden={inCatalog}>
-          {listing === "browse" && empty && !(results === null && searching) && (
-            <div className={"hero" + (started ? " compact" : "")}>
-              <p className="hero-title">¿Qué quieres bajar?</p>
-              <p className="muted">Busca arriba, o pega un magnet o infohash y pulsa Enter.</p>
+
+          {home && (
+            <div className="home">
+              {modes}
+              <h2 className="display">¿Qué quieres bajar?</h2>
+              {search}
+              <div className="chips" role="group" aria-label="Listas">
+                {VIEWS.map((x) => <button key={x.v} type="button" className="chip-btn" onClick={() => travel(() => { setSearching(true); setView(x.v); })}>{x.l}</button>)}
+              </div>
             </div>
           )}
 
-          {listing === "browse" && empty && (
-            <div className="browse-bar">
-              <div className="seg" role="group" aria-label="Lista">
-                {VIEWS.map((x) => (
-                  <button key={x.v} type="button" className={x.v === view ? "on" : ""} aria-pressed={x.v === view} onClick={() => setView(x.v === view ? null : x.v)}>
-                    {x.l}
-                  </button>
+          {!home && (
+            <div hidden={inCatalog}>
+              <div className="chips only-narrow category-chips" role="group" aria-label="Categoría">
+                {CATEGORIES.map((c) => (
+                  <button key={c.v} type="button" className={"chip-btn" + (c.v === category ? " on" : "")} aria-pressed={c.v === category} onClick={() => { if (c.v !== category) pickCategory(c.v); }}>{c.l}</button>
                 ))}
               </div>
-            </div>
-          )}
-
-          {results === null && searching && started && <p className="muted">Cargando…</p>}
-
-          {results !== null && (
-            <>
-              <div className="toolbar">
-                <div className="seg" role="group" aria-label="Ordenar por">
-                  {SORTS.map((s) => (
-                    <button key={s.key} type="button" className={s.key === sortKey ? "on" : ""} onClick={() => flipSort(s.key)}
-                      aria-pressed={s.key === sortKey}>
-                      {s.label}{s.key === sortKey ? (dir === "desc" ? " ↓" : " ↑") : ""}
-                    </button>
+              {view !== null && (
+                <div className="tabs" role="group" aria-label="Lista">
+                  {VIEWS.map((x) => (
+                    <button key={x.v} type="button" className={x.v === view ? "on" : ""} aria-pressed={x.v === view} onClick={() => setView(x.v)}>{x.l}</button>
                   ))}
                 </div>
-                <input className="filter" type="text" value={filter} onChange={(e) => setFilter(e.target.value)}
-                  placeholder="Filtrar resultados…" aria-label="Filtrar resultados" />
-              </div>
-              <div className="chips" role="group" aria-label="Fuentes">
-                <button type="button" className={"chip-btn" + (hideDead ? " on" : "")} aria-pressed={hideDead} onClick={() => setHideDead(!hideDead)}>
-                  Ocultar sin seeds
-                </button>
-                {sources.length > 1 && (
-                  <>
-                  {sources.map(([id, n]) => (
-                    <button key={id} type="button" className={"chip-btn" + (sourceOff.has(id) ? "" : " on")} aria-pressed={!sourceOff.has(id)}
-                      onClick={() => setSourceOff((s) => { const x = new Set(s); x.has(id) ? x.delete(id) : x.add(id); return x; })}>
-                      {sourceLabel(id)} <span className="muted">{n}</span>
-                    </button>
-                  ))}
-                  </>
-                )}
-              </div>
-              <p className="muted small count-line">
-                {listing === "browse" ? `${viewLabel} en ${categoryLabel}: ` : `Resultados para «${lastQuery}»: `}
-                {shown.length} de {results.length}
-                {hiddenDead > 0 && `, ${hiddenDead} sin seeds ocultos`}
-              </p>
-              {shown.length === 0 ? (
-                <p className="muted">Sin resultados. Prueba con otra búsqueda o quita los filtros.</p>
-              ) : (
-                <ul className="results">
-                  {shown.map((r) => (
-                    <ResultRow key={r.infoHash + r.source} r={r} busy={adding.has(r.infoHash)} onAdd={(x) => add(x.magnet, x.name, x.infoHash)} />
-                  ))}
-                </ul>
               )}
-            </>
+
+              {results === null ? <p className="muted">{view ? "Cargando…" : "Buscando…"}</p> : (
+                <div className={"stack" + (searching ? " stale" : "")} aria-busy={searching}>
+                  <div className="toolbar">
+                    <div className="seg" role="group" aria-label="Ordenar por">
+                      {SORTS.map((s) => (
+                        <button key={s.key} type="button" className={s.key === sortKey ? "on" : ""} onClick={() => flipSort(s.key)}
+                          aria-pressed={s.key === sortKey}>
+                          {s.label}{s.key === sortKey ? (dir === "desc" ? " ↓" : " ↑") : ""}
+                        </button>
+                      ))}
+                    </div>
+                    <input className="filter" type="text" value={filter} onChange={(e) => setFilter(e.target.value)}
+                      placeholder="Filtrar resultados…" aria-label="Filtrar resultados" />
+                  </div>
+                  <div className="chips" role="group" aria-label="Filtros">
+                    <Button variant={hideDead ? "tonal" : "secondary"} aria-pressed={hideDead} onClick={() => setHideDead(!hideDead)}>Ocultar sin seeds</Button>
+                    {sources.length > 1 && sources.map(([id, n]) => (
+                      <button key={id} type="button" className={"chip-btn" + (sourceOff.has(id) ? " off" : "")} aria-pressed={!sourceOff.has(id)}
+                        onClick={() => setSourceOff((s) => { const x = new Set(s); x.has(id) ? x.delete(id) : x.add(id); return x; })}>
+                        {sourceLabel(id)} {n}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="muted">
+                    {listing === "browse" ? `${viewLabel} en ${categoryLabel}: ` : `Resultados para «${lastQuery}»: `}
+                    {shown.length} de {results.length}
+                    {hiddenDead > 0 && `, ${hiddenDead} sin seeds ocultos`}
+                  </p>
+                  {shown.length === 0 ? (
+                    <p className="muted">Sin resultados. Prueba con otra búsqueda o quita los filtros.</p>
+                  ) : (
+                    <ul className="results">
+                      {shown.map((r) => (
+                        <ResultRow key={r.infoHash + r.source} r={r} busy={adding.has(r.infoHash)} onAdd={(x) => add(x.magnet, x.name, x.infoHash)} />
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
           )}
-          </div>
         </main>
 
         <Drawer active={active} seeds={seeds} pending={pending} onControl={control} onDelete={del} onUndo={undo}
-          open={sheet} onClose={() => setSheet(false)} error={offline} />
+          open={sheet} onToggle={() => setSheet(!sheet)} error={offline} />
       </div>
-
-      <Button variant="primary" className="fab" onClick={() => setSheet(true)}>
-        Descargas <span className="count">{active.length + seeds.length}</span>
-      </Button>
       {sheet && <div className="scrim" onClick={() => setSheet(false)} />}
     </div>
   );
