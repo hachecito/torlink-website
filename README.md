@@ -15,7 +15,7 @@ Interfaz web para [torlink](https://github.com/baairon/torlink): busca torrents,
 ![WebTorrent](https://img.shields.io/badge/WebTorrent-powered-CC0000)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-![Demostración: búsqueda, descarga con progreso y archivos terminados](docs/demo.gif)
+![Demostración: búsqueda, descarga con progreso, archivos terminados y catálogo de películas](docs/demo.gif)
 
 </div>
 
