@@ -1,3 +1,5 @@
+import type { CatalogTorrent, Kind, Title, TitleDetail } from "../lib/catalog";
+
 export type Result = {
   infoHash: string;
   name: string;
@@ -9,8 +11,8 @@ export type Result = {
   added?: number;
   healthKnown?: boolean;
 };
-export type Item = { id: string; name: string; status: string; progress: number; peers: number; speed: number };
-export type Seed = { id: string; name: string; status: string; peers: number; uploaded: number };
+export type Item = { id: string; name: string; status: string; progress: number; peers: number; speed: number; only?: string[]; error?: string };
+export type Seed = { id: string; name: string; status: string; peers: number; uploaded: number; only?: string[] };
 export type Entry = { name: string; type: "file" | "dir"; size?: number };
 export type BrowseView = "top" | "48h" | "recent";
 export type SearchDoc = { count: number; sources: Record<string, { ok: boolean }>; results: Result[] };
@@ -48,9 +50,23 @@ export const searchApi = (q: string, category: string, signal: AbortSignal) =>
 // A category's top, last-48-hours or newest rows, no query needed (The Pirate Bay's own lists).
 export const browseApi = (category: string, view: BrowseView, signal: AbortSignal) =>
   call<SearchDoc>(`/api/search?view=${view}${category ? `&category=${category}` : ""}`, { signal });
-export const addApi = (magnet: string) => post("/api/add", { magnet }) as Promise<{ outcome?: string }>;
+// `file` downloads only that file of the torrent.
+export type PackFile = NonNullable<CatalogTorrent["file"]>;
+export const addApi = (magnet: string, file?: PackFile) => post("/api/add", { magnet, file }) as Promise<{ outcome?: string }>;
 export const controlApi = (id: string, action: string) => post("/api/control", { id, action });
 export const downloadsApi = () => call<{ downloads: Item[]; seeds: Seed[] }>("/api/downloads");
+
+// ---- the catalogue ----
+export type { CatalogTorrent, Episode, Kind, Title, TitleDetail } from "../lib/catalog";
+export type CatalogList = "popular" | "seeded";
+export type Period = "yesterday" | "week" | "lastweek" | "month" | "lastmonth";
+type Ask = { kind: Kind; q: string; list: CatalogList; period: Period; skip: number };
+export const catalogApi = ({ kind, q, list, period, skip }: Ask, signal: AbortSignal) =>
+  call<{ titles: Title[] }>("/api/catalog?" + new URLSearchParams(q ? { kind, q } : { kind, list, period, skip: String(skip) }), { signal });
+export const titleApi = (kind: Kind, id: string, signal: AbortSignal) =>
+  call<{ title: TitleDetail }>("/api/catalog/item?" + new URLSearchParams({ kind, id }), { signal });
+export const torrentsApi = (kind: Kind, video: string, signal: AbortSignal) =>
+  call<{ torrents: CatalogTorrent[] }>("/api/catalog/torrents?" + new URLSearchParams({ kind, video }), { signal });
 
 export const filePath = (segs: string[]) => "/api/files/" + segs.map(encodeURIComponent).join("/");
 export const zipPath = (segs: string[]) => "/api/zip/" + segs.map(encodeURIComponent).join("/");

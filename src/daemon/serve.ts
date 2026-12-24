@@ -16,6 +16,7 @@ import { LOOPBACK_HOSTS, isAuthorized, hostHeaderOk, localRequestOk } from "./au
 import { parseDuration } from "../util/duration";
 import { logNetwork, validPort } from "../download/network";
 import type { NetworkPatch } from "../download/engine";
+import type { WantedFile } from "../download/partial";
 import { VERSION } from "../version";
 
 export { isAuthorized } from "./auth";
@@ -151,6 +152,30 @@ function seedTimeField(value: unknown): number | null | undefined {
   return null;
 }
 
+// The optional `only` on /add: [{ name, index? }], the files to download when
+// the whole torrent is not wanted. undefined when absent, null when unusable:
+// the caller gets a 400, never the whole torrent instead.
+export function extractOnly(bodyText: string): WantedFile[] | null | undefined {
+  const raw = bodyText.trim();
+  if (!raw.startsWith("{")) return undefined;
+  let value: unknown;
+  try {
+    value = (JSON.parse(raw) as Record<string, unknown>).only;
+  } catch {
+    return undefined;
+  }
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value) || value.length === 0 || value.length > 1000) return null;
+  const out: WantedFile[] = [];
+  for (const el of value) {
+    const { name, index } = (el ?? {}) as Record<string, unknown>;
+    if (typeof name !== "string" || !name || name.length > 1024) return null;
+    if (index !== undefined && !(Number.isInteger(index) && (index as number) >= 0)) return null;
+    out.push({ name, ...(index !== undefined ? { index: index as number } : {}) });
+  }
+  return out;
+}
+
 // Control actions the headless API accepts (POST /control). A seedbox web app
 // drives per-torrent buttons through these instead of the interactive keymap.
 export const CONTROL_ACTIONS = [
@@ -191,7 +216,7 @@ export function parseControl(bodyText: string): ControlRequest | null {
   return { id, action, deleteFiles: obj.deleteFiles === true, seedTimeMs: seedTimeField(obj.seedTime) };
 }
 
-export type ControlOutcome = "ok" | "not-found" | "unknown-action" | "invalid-seed-time";
+export type ControlOutcome = "ok" | "not-found" | "partial" | "unknown-action" | "invalid-seed-time";
 
 // Apply a parsed control request to the queue. Pure over the runtime so it's
 // unit-testable with a fake queue.
@@ -217,6 +242,7 @@ export async function applyControl(
     case "start-seed": {
       const h = q.getHistory().find((x) => x.id === id);
       if (!h) return "not-found";
+      if (h.only) return "partial";
       q.startSeeding(h);
       return "ok";
     }
@@ -242,6 +268,8 @@ function statusPayload(runtime: Runtime): Record<string, unknown> {
     progress: it.progress,
     peers: it.peers,
     speed: it.speed,
+    ...(it.only ? { only: it.only.map((f) => f.name) } : {}),
+    ...(it.status === "failed" && it.error ? { error: it.error } : {}),
     // What a private torrent's tracker said when it turned an announce down.
     ...(it.status === "downloading" && it.trackerError ? { trackerError: it.trackerError } : {}),
     ...(it.seedTimeMs !== undefined ? { seedTimeMs: it.seedTimeMs } : {}),
@@ -255,6 +283,7 @@ function statusPayload(runtime: Runtime): Record<string, unknown> {
       status: s.status,
       peers: s.peers,
       uploaded: s.uploaded,
+      ...(h?.only ? { only: h.only.map((f) => f.name) } : {}),
       ...(s.status === "seeding" && s.trackerError ? { trackerError: s.trackerError } : {}),
       // Only a torrent's own limit is reported; a daemon-wide --seed-time is
       // the caller's to know. seedUntil is when that own limit falls due.
@@ -337,7 +366,9 @@ export async function handleApi(
     // instead of waiting on a swarm to serve metadata back.
     const seedTimeMs = extractSeedTime(bodyText);
     if (seedTimeMs === null) return { status: 400, body: { error: "invalid seedTime" } };
-    const addOptions = seedTimeMs !== undefined ? { seedTimeMs } : {};
+    const only = extractOnly(bodyText);
+    if (only === null) return { status: 400, body: { error: "invalid only: expected [{ name, index? }]" } };
+    const addOptions = { ...(seedTimeMs !== undefined ? { seedTimeMs } : {}), ...(only ? { only } : {}) };
     const bytes = extractTorrentBytes(bodyText);
     if (bytes) {
       const parsed = await magnetFromTorrentBytes(bytes);
@@ -367,6 +398,9 @@ export async function handleApi(
       return { status: 400, body: { error: `unknown action: ${req.action}` } };
     }
     if (outcome === "invalid-seed-time") return { status: 400, body: { error: "invalid seedTime" } };
+    if (outcome === "partial") {
+      return { status: 409, body: { error: "only part of this torrent was downloaded, so it cannot be seeded" } };
+    }
     if (outcome === "not-found") return { status: 404, body: { error: "no such torrent" } };
     return { status: 200, body: { ok: true, id: req.id, action: req.action } };
   }

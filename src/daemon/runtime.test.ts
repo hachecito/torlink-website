@@ -23,7 +23,7 @@ const torrent = (isPrivate = false): Buffer =>
 function fakeRuntime(dir: string, has = false): { runtime: Runtime; add: ReturnType<typeof vi.fn> } {
   const add = vi.fn();
   const runtime = {
-    queue: { has: () => has, add } as unknown as Runtime["queue"],
+    queue: { covers: () => has, add } as unknown as Runtime["queue"],
     downloadDir: dir,
   };
   return { runtime, add };

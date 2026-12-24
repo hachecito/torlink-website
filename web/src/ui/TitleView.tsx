@@ -1,0 +1,148 @@
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { titleApi, type Episode, type PackFile, type Title, type TitleDetail } from "./api";
+import { Button } from "./Button";
+import { plainClick, routeUrl, type Route } from "./route";
+import { Torrents } from "./Torrents";
+
+const msg = (e: unknown) => (e instanceof Error ? e.message : "error desconocido");
+const day = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" });
+};
+// Untitled episodes come as "Episode 7", which only repeats the number.
+const named = (e: Episode) => (/^episode \d+$/i.test(e.name) ? "" : e.name);
+const unaired = (e: Episode) => Date.parse(e.released) > Date.now();
+
+export function Poster({ title }: { title: Pick<Title, "name" | "poster"> }) {
+  const [broken, setBroken] = useState(false);
+  if (!title.poster || broken) return <span className="poster poster-none">{title.name}</span>;
+  return <img className="poster" src={title.poster} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
+}
+
+// Seasons, with the endless ones (One Piece has 1400 episodes in one) cut in hundreds.
+const PART = 100;
+type Group = { key: string; label: string; episodes: Episode[] };
+function groupsOf(episodes: Episode[]): Group[] {
+  const seasons = new Map<number, Episode[]>();
+  for (const e of episodes) seasons.set(e.season, [...(seasons.get(e.season) ?? []), e]);
+  return [...seasons].flatMap(([n, list]) => {
+    const name = n === 0 ? "Especiales" : `Temporada ${n}`;
+    if (list.length <= PART) return [{ key: `${n}`, label: name, episodes: list }];
+    return Array.from({ length: Math.ceil(list.length / PART) }, (_, i) => {
+      const part = list.slice(i * PART, (i + 1) * PART);
+      const range = `capítulos ${part[0]!.number} a ${part.at(-1)!.number}`;
+      return { key: `${n}.${i}`, label: seasons.size > 1 ? `${name}, ${range}` : range[0]!.toUpperCase() + range.slice(1), episodes: part };
+    });
+  });
+}
+
+type Props = {
+  route: Route;
+  go: (r: Route) => void;
+  adding: Set<string>;
+  onAdd: (magnet: string, name: string, key: string, file?: PackFile) => void;
+};
+
+export function TitleView({ route, go, adding, onAdd }: Props) {
+  const { kind, ep } = route;
+  const id = route.id!;
+  const [title, setTitle] = useState<TitleDetail | null>(null);
+  const [error, setError] = useState("");
+  const [tries, setTries] = useState(0);
+  const [full, setFull] = useState(false);
+  const [groupKey, setGroupKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    const ctl = new AbortController();
+    setError("");
+    titleApi(kind, id, ctl.signal).then((d) => setTitle(d.title), (e) => { if ((e as Error).name !== "AbortError") setError(msg(e)); });
+    return () => ctl.abort();
+  }, [kind, id, tries]);
+
+  useLayoutEffect(() => { window.scrollTo({ top: 0 }); }, [ep]);
+
+  const episodes = title?.episodes ?? [];
+  const groups = useMemo(() => groupsOf(episodes), [episodes]);
+  const at = episodes.findIndex((e) => e.id === ep);
+  const episode = at < 0 ? null : episodes[at]!;
+  const group = groups.find((g) => (groupKey ? g.key === groupKey : ep && g.episodes.some((e) => e.id === ep))) ?? groups[0];
+  // One video: a movie. Its torrents do not need the details, so they are asked for at once.
+  const video = kind === "movie" ? id : ep ?? (title && episodes.length === 0 ? id : null);
+  const toEpisode = (e: Episode): Route => ({ ...route, ep: e.id });
+  const open = (e: Episode) => {
+    setGroupKey(groups.find((g) => g.episodes.includes(e))?.key ?? null);
+    go(toEpisode(e));
+  };
+
+  return (
+    <article>
+      <Button variant="ghost" className="back" onClick={() => go({ ...route, id: ep ? id : null, ep: null })}>
+        {ep ? "← Todos los capítulos" : "← Volver al catálogo"}
+      </Button>
+
+      {!title && !error && <p className="muted">Cargando la ficha…</p>}
+      {error && <p className="muted">No se pudo cargar la ficha: {error}. <button type="button" className="link" onClick={() => setTries(tries + 1)}>Reintentar</button></p>}
+
+      {title && !ep && (
+        <div className="title-head">
+          <Poster title={title} />
+          <div>
+            <h2 className="hero-title">{title.name}</h2>
+            <p className="meta">
+              {title.year && <span>{title.year}</span>}
+              {title.runtime && <span>{title.runtime}</span>}
+              {title.rating && <span>★ {title.rating}</span>}
+              {title.genres.length > 0 && <span>{title.genres.slice(0, 5).join(", ")}</span>}
+            </p>
+            {title.description && <p className={"title-text" + (full ? "" : " clamp")}>{title.description}</p>}
+            {title.description.length > 300 && (
+              <button type="button" className="link" aria-expanded={full} onClick={() => setFull(!full)}>{full ? "Leer menos" : "Leer más"}</button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {title && ep && (
+        <div className="episode-head">
+          <div>
+            <p className="muted">{title.name}</p>
+            <h2>{episode ? `${episode.season === 0 ? "Especial" : kind === "series" ? `Temporada ${episode.season}, capítulo` : "Capítulo"} ${episode.number}${named(episode) && `: ${named(episode)}`}` : "Capítulo"}</h2>
+          </div>
+          {episode && (
+            <div className="actions">
+              <Button disabled={at === 0} onClick={() => open(episodes[at - 1]!)}>Anterior</Button>
+              <Button disabled={at === episodes.length - 1} onClick={() => open(episodes[at + 1]!)}>Siguiente</Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!ep && group && (
+        <>
+          <div className="toolbar">
+            {groups.length > 1 ? (
+              <select value={group.key} onChange={(e) => setGroupKey(e.target.value)} aria-label="Temporada">
+                {groups.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
+              </select>
+            ) : <h3>{group.label}</h3>}
+            <span className="muted small by">{group.episodes.length} capítulos</span>
+          </div>
+          <ul className="results episodes">
+            {group.episodes.map((e) => (
+              <li key={e.id}>
+                <a className={"episode" + (unaired(e) ? " unaired" : "")} href={routeUrl(toEpisode(e))}
+                  onClick={(ev) => { if (!plainClick(ev)) return; ev.preventDefault(); open(e); }}>
+                  <span className="episode-n">{e.number}</span>
+                  <span className="episode-name">{named(e) || `Capítulo ${e.number}`}</span>
+                  <span className="muted small">{unaired(e) ? `Se estrena el ${day(e.released)}` : day(e.released)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {video && <Torrents kind={kind} video={video} episodic={ep !== null} adding={adding} onAdd={onAdd} />}
+    </article>
+  );
+}

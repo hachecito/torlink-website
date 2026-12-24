@@ -7,8 +7,11 @@ import { GlowProgress } from "./Progress";
 import { zipPath } from "./api";
 
 const STATUS: Record<string, string> = {
-  downloading: "Descargando", paused: "En pausa", queued: "En cola", seeding: "Compartiendo", stopped: "Detenido", checking: "Comprobando",
+  downloading: "Descargando", paused: "En pausa", failed: "Falló", queued: "En cola", seeding: "Compartiendo", stopped: "Detenido", checking: "Comprobando",
 };
+// What a partial download holds: its one file, or how many.
+const Only = ({ files }: { files?: string[] }) =>
+  files?.length ? <div className="inside">{files.length === 1 ? files[0] : `${files.length} archivos elegidos`}</div> : null;
 const statusLabel = (s: string) => STATUS[s] ?? s;
 
 type Props = {
@@ -45,8 +48,10 @@ export function Drawer({ active, seeds, pending, onControl, onDelete, onUndo, op
           return (
             <div className={"item" + (gone ? " pending" : "")} key={it.id}>
               <div className="name">{it.name}</div>
+              <Only files={it.only} />
               <div className="meta">
                 <span>{statusLabel(it.status)}</span><span>{fmtBytes(it.speed)}/s</span><span>{it.peers} peers</span>
+                {it.error && <span>{it.error}</span>}
               </div>
               <GlowProgress pct={pct} />
               <div className="actions">
@@ -75,8 +80,11 @@ export function Drawer({ active, seeds, pending, onControl, onDelete, onUndo, op
           return (
             <div className={"item" + (gone ? " pending" : "")} key={s.id}>
               <div className="name">{s.name}</div>
+              <Only files={s.only} />
               <div className="meta">
-                <span>{statusLabel(s.status)}</span><span>{s.peers} peers</span><span>Subido {fmtBytes(s.uploaded)}</span>
+                {s.only
+                  ? <span title="Solo está parte del torrent, así que no se comparte">Descargado</span>
+                  : <><span>{statusLabel(s.status)}</span><span>{s.peers} peers</span><span>Subido {fmtBytes(s.uploaded)}</span></>}
               </div>
               <div className="actions">
                 {gone ? (
@@ -85,9 +93,11 @@ export function Drawer({ active, seeds, pending, onControl, onDelete, onUndo, op
                   <>
                     <a className="btn btn-tonal btn-sm" href={zipPath([s.name])} download>Descargar todo</a>
                     <Button size="sm" onClick={() => toggle(s.id)} aria-expanded={expanded.has(s.id)}>Archivos</Button>
-                    <Button size="sm" onClick={() => onControl(s.id, seeding ? "stop-seed" : "start-seed")}>
-                      {seeding ? "Dejar de compartir" : "Compartir"}
-                    </Button>
+                    {!s.only && (
+                      <Button size="sm" onClick={() => onControl(s.id, seeding ? "stop-seed" : "start-seed")}>
+                        {seeding ? "Dejar de compartir" : "Compartir"}
+                      </Button>
+                    )}
                     <Button size="sm" danger onClick={() => onDelete(s.id, s.name)}>Borrar</Button>
                   </>
                 )}

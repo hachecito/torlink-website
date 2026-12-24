@@ -16,6 +16,7 @@ import {
 import { saveHistory, saveHistorySync, type HistoryItem } from "./history";
 import { deleteSeedData } from "./delete-data";
 import { writePlaylists } from "./playlist";
+import { NOT_IN_TORRENT, deletePaths, includesAll, mergeWanted, missingFrom, type WantedFile } from "./partial";
 import { disarmBootMarker } from "./bootguard";
 import { trackersOf } from "../sources/magnet";
 import type { QueueItem, SeedItem } from "./types";
@@ -70,6 +71,9 @@ export interface AddInput {
   seedTimeMs?: number;
   // The .torrent this came from marks it private (see QueueItem.private).
   private?: boolean;
+  // Download only these files. Asked again with others, they are added up;
+  // asked again without, the download grows to the whole torrent.
+  only?: WantedFile[];
 }
 
 export interface RestoreOptions {
@@ -167,7 +171,30 @@ export class DownloadQueue extends EventEmitter {
     return this.items.has(id);
   }
 
+  // Whether asking for this again would bring nothing new.
+  covers(id: string, only?: WantedFile[]): boolean {
+    const it = this.items.get(id);
+    if (it) return !it.only || (!!only && includesAll(it.only, only));
+    if (!only) return false;
+    const seed = this.seeds.get(id);
+    if (!seed || seed.status === "missing") return false;
+    const kept = this.history.find((h) => h.id === id)?.only;
+    return !kept || includesAll(kept, only);
+  }
+
+  // The files a new request leaves an item with; undefined is all of them.
+  private wantedAfter(input: AddInput, dir: string): WantedFile[] | undefined {
+    if (!input.only) return undefined;
+    const it = this.items.get(input.id);
+    // A name the torrent does not have would fail every later request too.
+    const before = it ? (it.error === NOT_IN_TORRENT ? [] : it.only) : [];
+    if (!before) return undefined; // already downloading whole
+    const done = this.history.find((h) => h.id === input.id && h.dir === dir)?.only ?? [];
+    return mergeWanted(mergeWanted(done, before), input.only);
+  }
+
   add(input: AddInput, dir: string): void {
+    const only = this.wantedAfter(input, dir);
     if (this.seeds.has(input.id)) {
       this.engine.remove(input.id);
       this.seeds.delete(input.id);
@@ -176,7 +203,10 @@ export class DownloadQueue extends EventEmitter {
       void this.persistSeeds();
     }
     const existing = this.items.get(input.id);
-    if (existing && existing.status !== "failed") return;
+    if (existing && existing.status !== "failed" && this.covers(input.id, input.only)) return;
+    // More files of a download under way: it starts over with all of them, and
+    // what is on disk is checked, not fetched again.
+    if (existing) this.engine.remove(input.id);
     // A torrent that was private the last time it was here still is: a
     // re-download from history carries only the magnet.
     const isPrivate =
@@ -184,6 +214,7 @@ export class DownloadQueue extends EventEmitter {
     const item: QueueItem = existing
       ? {
           ...existing,
+          only,
           // A re-add is a fresh request, so it targets the dir asked for now.
           // Partial data doesn't follow to a new folder, so resume progress
           // only survives when the dir is unchanged.
@@ -210,6 +241,7 @@ export class DownloadQueue extends EventEmitter {
           speed: 0,
           peers: 0,
           addedAt: Date.now(),
+          ...(only ? { only } : {}),
           ...(input.seedTimeMs !== undefined ? { seedTimeMs: input.seedTimeMs } : {}),
           ...(isPrivate ? { private: true } : {}),
         };
@@ -250,7 +282,7 @@ export class DownloadQueue extends EventEmitter {
       // trackers its own file or magnet names and nowhere else, so neither the
       // trackers merged in from other sources nor the user's own are added.
       const announce = item.private ? [] : [...(trackersOf(item.magnet) ?? []), ...this.trackers];
-      this.engine.add(item.id, source, item.dir, this.engineHandlers(item.id), announce, item.private);
+      this.engine.add(item.id, source, item.dir, this.engineHandlers(item.id), announce, item.private, undefined, item.only);
     } catch (e) {
       // engine.add routes webtorrent's own synchronous failures through
       // onError, so the only throw that reaches here is the client failing to
@@ -307,6 +339,9 @@ export class DownloadQueue extends EventEmitter {
         if (meta.name) it.name = meta.name;
         if (meta.total) it.totalBytes = meta.total;
         it.files = meta.files;
+        // Looked at once, before the first start writes anything: a later look
+        // would find its own files.
+        if (it.only || this.finishedPart(it)) it.fresh ??= missingFrom(it.dir, this.engine.filePaths(id));
         this.changed();
         void this.persist();
       },
@@ -375,6 +410,10 @@ export class DownloadQueue extends EventEmitter {
   private complete(it: QueueItem): void {
     this.recordHistory(it);
     this.items.delete(it.id);
+    if (it.only) {
+      this.endPartial(it);
+      return;
+    }
     // Opt-out seeding: a finished download is already a complete, verified
     // torrent, so keep it alive and seeding instead of tearing it down.
     this.beginSeed(it);
@@ -386,6 +425,27 @@ export class DownloadQueue extends EventEmitter {
     void this.persist();
     this.promote(); // a slot just freed
     this.maybeStopPoll();
+  }
+
+  // The chosen files are whole. The torrent is not, so it is not shared: it
+  // stays listed as a stopped seed, and the leftovers next to it are deleted.
+  private endPartial(it: QueueItem): void {
+    // Without that first look nothing can be told apart, so nothing is cleared.
+    const leftovers = it.fresh ? this.engine.leftovers(it.id, it.fresh) : [];
+    this.engine.remove(it.id, () => void deletePaths(it.dir, leftovers));
+    const h = this.history.find((entry) => entry.id === it.id);
+    if (h) this.restorePaused(h);
+    this.emit("completed", it.name);
+    this.changed();
+    void this.persist();
+    void this.persistSeeds();
+    this.promote(); // a slot just freed
+    this.maybeStopPoll();
+  }
+
+  // Files of the same torrent that an earlier download finished.
+  private finishedPart(it: QueueItem): HistoryItem | undefined {
+    return this.history.find((h) => h.id === it.id && h.dir === it.dir && h.only);
   }
 
   // Adopt the just-finished download's live torrent as a seed in place: no
@@ -599,6 +659,23 @@ export class DownloadQueue extends EventEmitter {
     const hist = this.history.find((h) => h.id === id);
     if (!it && !seed && !hist) return false;
 
+    // Cancelling the second episode of a pack must not take the first with it:
+    // only what this download brought goes, and the finished part is listed again.
+    const part = it && opts.deleteFiles ? this.finishedPart(it) : undefined;
+    if (it && part) {
+      this.items.delete(id);
+      const clear = (): void => void deletePaths(it.dir, it.fresh ?? []);
+      if (it.status === "downloading") this.engine.remove(id, clear);
+      else clear();
+      this.restorePaused(part);
+      this.changed();
+      void this.persist();
+      void this.persistSeeds();
+      this.promote();
+      this.maybeStopPoll();
+      return true;
+    }
+
     const dir = it?.dir ?? seed?.dir ?? hist?.dir;
     const name = it?.name ?? seed?.name ?? hist?.name;
 
@@ -663,6 +740,7 @@ export class DownloadQueue extends EventEmitter {
   startSeeding(h: HistoryItem): void {
     if (this.seeds.get(h.id)?.status === "seeding") return;
     if (this.items.has(h.id)) return; // don't seed a file that's downloading
+    if (h.only) return; // most of that torrent is not here (endPartial)
 
     const base: SeedItem = {
       id: h.id,
@@ -896,6 +974,7 @@ export class DownloadQueue extends EventEmitter {
       completedAt: Date.now(),
       ...(it.seedTimeMs !== undefined ? { seedTimeMs: it.seedTimeMs } : {}),
       ...(it.private ? { private: true } : {}),
+      ...(it.only ? { only: it.only } : {}),
     };
     this.history = [rec, ...this.history.filter((h) => h.id !== it.id)].slice(0, HISTORY_MAX);
     void saveHistory(this.history).catch(() => {});

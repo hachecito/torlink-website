@@ -3,6 +3,7 @@ import path from "node:path";
 import { historyFile } from "../config/paths";
 import { OWNER_ONLY, serializeWrites, writeJsonAtomic } from "../util/atomic";
 import type { SourceId } from "../sources/types";
+import type { WantedFile } from "./partial";
 
 export const HISTORY_CAP = 500;
 
@@ -20,6 +21,8 @@ export interface HistoryItem {
   seedTimeMs?: number;
   // See QueueItem.private.
   private?: boolean;
+  // See QueueItem.only.
+  only?: WantedFile[];
   // When each file was last modified, as of the last check that found the
   // torrent whole. A start that finds them unchanged skips that check.
   mtimes?: number[];

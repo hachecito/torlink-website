@@ -48,7 +48,7 @@ describe("processFile", () => {
     downloadDir = await fs.mkdtemp(path.join(os.tmpdir(), "torlink-dl-"));
     add = vi.fn();
     runtime = {
-      queue: { has: () => false, add } as unknown as Runtime["queue"],
+      queue: { covers: () => false, add } as unknown as Runtime["queue"],
       downloadDir,
     };
   });
