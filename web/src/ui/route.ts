@@ -1,18 +1,30 @@
 import { useCallback, useEffect, useState } from "react";
+import type { Kind } from "./api";
 
 // Which service is on screen, kept in the address so Back, reload and links work:
-//   /                          torrents (the search)
-//   /?modo=peliculas           the movie catalogue
-//   /?modo=peliculas&id=tt123  one movie
-export type Route = { mode: "torrents" | "movies"; id: string | null };
+//   /                                               torrents (the search)
+//   /?modo=catalogo&tipo=series                     the catalogue, one kind at a time
+//   /?modo=catalogo&tipo=series&id=tt1              one title
+//   /?modo=catalogo&tipo=series&id=tt1&cap=tt1:1:2  one episode
+export type Route = { mode: "torrents" | "catalog"; kind: Kind; id: string | null; ep: string | null };
+export const HOME: Route = { mode: "torrents", kind: "movie", id: null, ep: null };
 
-export const routeUrl = (r: Route) => (r.mode === "torrents" ? "/" : `/?modo=peliculas${r.id ? `&id=${r.id}` : ""}`);
+const KIND_PARAM: Record<Kind, string> = { movie: "peliculas", series: "series", anime: "anime" };
+
+export function routeUrl(r: Route): string {
+  if (r.mode === "torrents") return "/";
+  const p = new URLSearchParams({ modo: "catalogo", tipo: KIND_PARAM[r.kind] });
+  if (r.id) p.set("id", r.id);
+  if (r.id && r.ep) p.set("cap", r.ep);
+  return `/?${p}`;
+}
 
 function read(): Route {
   const p = new URLSearchParams(location.search);
-  if (p.get("modo") !== "peliculas") return { mode: "torrents", id: null };
-  const id = p.get("id") ?? "";
-  return { mode: "movies", id: /^tt\d{5,10}$/.test(id) ? id : null };
+  if (p.get("modo") !== "catalogo") return HOME;
+  const kind = (Object.keys(KIND_PARAM) as Kind[]).find((k) => KIND_PARAM[k] === p.get("tipo")) ?? "movie";
+  const id = p.get("id");
+  return { mode: "catalog", kind, id, ep: id && p.get("cap") };
 }
 
 export function useRoute(): [Route, (r: Route) => void] {

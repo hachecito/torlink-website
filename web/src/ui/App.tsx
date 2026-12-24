@@ -9,8 +9,8 @@ import { ResultRow } from "./Results";
 import { Drawer } from "./Drawer";
 import { Button } from "./Button";
 import { Icon } from "./Icons";
-import { Movies } from "./Movies";
-import { plainClick, routeUrl, useRoute, type Route } from "./route";
+import { Catalog, KINDS } from "./Catalog";
+import { HOME, plainClick, routeUrl, useRoute, type Route } from "./route";
 
 const CATEGORIES = [
   { v: "", l: "Todo" }, { v: "movies", l: "Películas" }, { v: "tv", l: "Series" },
@@ -20,10 +20,10 @@ const CATEGORIES = [
 const VIEWS: { v: BrowseView; l: string }[] = [
   { v: "top", l: "Top 100" }, { v: "48h", l: "Últimas 48 h" }, { v: "recent", l: "Recientes" },
 ];
-// Two services, one at a time: the torrent sources, and the movie catalogue.
+// Two services, one at a time: the torrent sources, and the catalogue.
 const MODES: { v: Route["mode"]; l: string; hint: string }[] = [
   { v: "torrents", l: "Torrents", hint: "Busca en The Pirate Bay, YTS, EZTV, Nyaa y las demás fuentes" },
-  { v: "movies", l: "Películas", hint: "Catálogo con pósters (Cinemeta y Torrent Catalogs) y torrents de Torrentio" },
+  { v: "catalog", l: "Catálogo", hint: "Películas, series y anime con pósters, y torrents de Torrentio" },
 ];
 const isDead = (r: Result) => !healthUnknown(r) && r.seeders === 0;
 // Delete is deferred this long so the toast's Undo is real; closing the tab inside the window deletes nothing.
@@ -33,10 +33,12 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : "error desconocido
 
 export default function App() {
   const [route, go] = useRoute();
-  const inMovies = route.mode === "movies";
-  const [movieQuery, setMovieQuery] = useState("");
+  const inCatalog = route.mode === "catalog";
+  const lastKind = useRef(route.kind);
+  if (inCatalog) lastKind.current = route.kind;
+  const [catalogQuery, setCatalogQuery] = useState("");
   const opened = useRef(false); // the catalogue loads on its first visit, then stays
-  if (inMovies) opened.current = true;
+  if (inCatalog) opened.current = true;
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [results, setResults] = useState<Result[] | null>(null);
@@ -202,18 +204,18 @@ export default function App() {
     setFilter("");
     setSourceOff(new Set());
     setCategory("");
-    setMovieQuery("");
-    go({ mode: "torrents", id: null });
+    setCatalogQuery("");
+    go(HOME);
     window.scrollTo({ top: 0 });
   }, [go]);
 
   // What is typed goes along, so a title one service misses can be tried in the other.
   const switchMode = useCallback((mode: Route["mode"]) => {
-    if (mode === "movies") setMovieQuery(query.trim().length >= 2 ? query.trim() : "");
-    go({ mode, id: null });
+    if (mode === "catalog") setCatalogQuery(query.trim().length >= 2 ? query.trim() : "");
+    go({ mode, kind: lastKind.current, id: null, ep: null });
   }, [go, query]);
 
-  useEffect(() => { if (empty) setMovieQuery(""); }, [empty]);
+  useEffect(() => { if (empty) setCatalogQuery(""); }, [empty]);
 
   const runSearch = useCallback(async (e?: FormEvent) => {
     e?.preventDefault();
@@ -225,9 +227,9 @@ export default function App() {
       return;
     }
     if (q.length < 2) return;
-    if (inMovies) {
-      setMovieQuery(q);
-      go({ mode: "movies", id: null });
+    if (inCatalog) {
+      setCatalogQuery(q);
+      go({ mode: "catalog", kind: route.kind, id: null, ep: null });
       window.scrollTo({ top: 0 });
       return;
     }
@@ -252,7 +254,7 @@ export default function App() {
       else return;
     }
     setSearching(false);
-  }, [query, category, add, inMovies, go]);
+  }, [query, category, add, inCatalog, route.kind, go]);
 
   // ---- derived list: instant, client-side ----
   const sources = useMemo(() => {
@@ -290,7 +292,7 @@ export default function App() {
         </h1>
         <nav className="seg modes" aria-label="Servicio">
           {MODES.map((m) => (
-            <a key={m.v} href={routeUrl({ mode: m.v, id: null })} title={m.hint} className={m.v === route.mode ? "on" : ""} aria-current={m.v === route.mode ? "page" : undefined}
+            <a key={m.v} href={routeUrl({ mode: m.v, kind: lastKind.current, id: null, ep: null })} title={m.hint} className={m.v === route.mode ? "on" : ""} aria-current={m.v === route.mode ? "page" : undefined}
               onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); switchMode(m.v); }}>
               {m.l}
             </a>
@@ -305,7 +307,7 @@ export default function App() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); }}
-              placeholder={inMovies ? "Buscar una película por título   ( / )" : "Buscar o pegar un magnet   ( / )"}
+              placeholder={inCatalog ? `Buscar en ${KINDS.find((k) => k.v === route.kind)!.l}   ( / )` : "Buscar o pegar un magnet   ( / )"}
               autoComplete="off"
               aria-label="Buscar"
             />
@@ -314,7 +316,7 @@ export default function App() {
               <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
             </button>
           </div>
-          {!inMovies && (
+          {!inCatalog && (
             <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Categoría">
               {CATEGORIES.map((c) => <option key={c.v} value={c.v}>{c.l}</option>)}
             </select>
@@ -326,8 +328,8 @@ export default function App() {
 
       <div className="layout">
         <main className="main">
-          {opened.current && <Movies hidden={!inMovies} q={movieQuery} id={route.id} go={go} adding={adding} onAdd={add} />}
-          <div hidden={inMovies}>
+          {opened.current && <Catalog hidden={!inCatalog} q={catalogQuery} route={route} go={go} adding={adding} onAdd={add} />}
+          <div hidden={inCatalog}>
           {listing === "browse" && empty && !(results === null && searching) && (
             <div className={"hero" + (started ? " compact" : "")}>
               <p className="hero-title">¿Qué quieres bajar?</p>

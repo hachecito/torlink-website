@@ -1,15 +1,21 @@
-// The movie catalogue: three Stremio addons, called over their public JSON protocol.
-//   Cinemeta          popular movies, search by title (any language) and details, by IMDb id
-//   Torrent Catalogs  the most seeded movies of a period
-//   Torrentio         the torrents of one movie, by IMDb id
+// The catalogue: four Stremio addons, called over their public JSON protocol.
+//   Cinemeta          popular movies and series, search by title (any language), details; IMDb ids
+//   Kitsu             the same for anime, with ids of its own
+//   Torrent Catalogs  the most seeded of a period, for the three kinds
+//   Torrentio         the torrents of one movie or one episode
 // The server calls them, not the browser, so they never see who is asking.
 import { buildMagnet } from "../../../src/sources/magnet";
 
 const CINEMETA = "https://v3-cinemeta.strem.io";
 const TORRENT_CATALOGS = "https://torrent-catalogs.strem.fun";
 const TORRENTIO = "https://torrentio.strem.fun";
+const KITSU = "https://anime-kitsu.strem.fun";
 
-export const MOVIE_ID = /^tt\d{5,10}$/;
+export type Kind = "movie" | "series" | "anime";
+export const isKind = (v: unknown): v is Kind => v === "movie" || v === "series" || v === "anime";
+export const TITLE_ID = /^(tt\d{5,10}|kitsu:\d{1,7})$/;
+// What Torrentio is asked for: a movie's own id, or an episode's (series:season:episode, anime:episode).
+export const VIDEO_ID = /^(tt\d{5,10}(:\d{1,4}:\d{1,5})?|kitsu:\d{1,7}(:\d{1,5})?)$/;
 export const PERIODS: Record<string, string> = {
   yesterday: "Yesterday",
   week: "This Week",
@@ -18,10 +24,12 @@ export const PERIODS: Record<string, string> = {
   lastmonth: "Last Month",
 };
 
-export type Movie = { id: string; name: string; year: string; rating: string; poster: string };
-export type MovieDetail = Movie & { runtime: string; genres: string[]; description: string };
+export type Title = { id: string; name: string; year: string; rating: string; poster: string };
+export type Episode = { id: string; season: number; number: number; name: string; released: string };
+// No episodes means the title is one video: a movie, or an anime movie.
+export type TitleDetail = Title & { runtime: string; genres: string[]; description: string; episodes: Episode[] };
 export type Quality = "4k" | "1080p" | "720p" | "other";
-export type MovieTorrent = {
+export type CatalogTorrent = {
   infoHash: string;
   name: string;
   sizeBytes: number;
@@ -33,7 +41,7 @@ export type MovieTorrent = {
   quality: Quality;
   tags: string[];
   langs: string[];
-  // The torrent holds more files than this movie; the size is the movie's alone.
+  // The torrent holds more than what was asked for; the size is that of the one video.
   multi: boolean;
 };
 
@@ -60,11 +68,12 @@ const text = (v: unknown): string =>
   typeof v === "string" ? v.replace(/&(amp|lt|gt|quot|apos|#39);/g, (_, n: string) => ENTITIES[n]!).trim() : "";
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
-export function parseMovie(raw: unknown): Movie | null {
+export function parseTitle(raw: unknown): Title | null {
   const m = (raw ?? {}) as Record<string, unknown>;
-  const id = [m.imdb_id, m.id].find((x): x is string => typeof x === "string" && MOVIE_ID.test(x));
+  // Anime also carries an IMDb id, but its episodes go by the Kitsu one, so "id" comes first.
+  const id = [m.id, m.imdb_id].find((x): x is string => typeof x === "string" && TITLE_ID.test(x));
   const name = text(m.name);
-  if (!id || !name) return null;
+  if (!id || !name || list(m.genres).includes("Hentai")) return null;
   const poster = text(m.poster);
   return {
     id,
@@ -75,10 +84,10 @@ export function parseMovie(raw: unknown): Movie | null {
   };
 }
 
-function parseMovies(doc: Record<string, unknown>): Movie[] {
+function parseTitles(doc: Record<string, unknown>): Title[] {
   const seen = new Set<string>();
   return list(doc.metas).flatMap((raw) => {
-    const m = parseMovie(raw);
+    const m = parseTitle(raw);
     if (!m || seen.has(m.id)) return [];
     seen.add(m.id);
     return [m];
@@ -101,12 +110,27 @@ function qualityOf(label: string): Quality {
   return "other";
 }
 
+// Many one-episode torrents are a folder, so they look like packs. The name tells them apart: it
+// carries the episode (S01E02, 1x02, Cap.102, "- 02") and no range after it (E01-E07, 01~12).
+export function namesOneEpisode(name: string, videoId: string): boolean {
+  const parts = videoId.split(":");
+  if (parts.length < 3) return false;
+  const e = `0*${Number(parts.at(-1))}`;
+  const anime = parts[0] === "kitsu";
+  const s = anime ? "\\d{1,2}" : `0*${Number(parts[1])}`;
+  const end = "(?!\\d)(?!\\s*(?:[-~+&]|al?\\s|to\\s)\\s*(?:S\\d{1,2})?[ .]?(?:E|x|Cap\\.?)?\\s*\\d{1,4}(?![\\dp]))(?![ .]?E\\d)";
+  const forms = [`S${s}[ ._-]*E${e}${end}`, `(?<!\\d)${s}x${e}${end}`];
+  if (anime) forms.push(`(?<!\\d)\\s[-–]\\s${e}(?:v\\d)?${end}`, `\\b(?:EP?|Episode)[ ._]?${e}${end}`);
+  else forms.push(`Cap[ ._]*${Number(parts[1])}${parts[2]!.padStart(2, "0")}(?![\\d_])`);
+  return new RegExp(forms.join("|"), "i").test(name);
+}
+
 // A stream's title is text for people, one thing per line:
 //   torrent name
-//   path of the movie inside it   (only when the torrent holds more than the movie)
+//   path of the video inside it   (only when it is not the whole torrent)
 //   👤 seeds 💾 size ⚙️ site
 //   flags and audio notes         (only when known)
-export function parseStream(raw: unknown): MovieTorrent | null {
+export function parseStream(raw: unknown, videoId = ""): CatalogTorrent | null {
   const s = (raw ?? {}) as Record<string, unknown>;
   const infoHash = text(s.infoHash).toLowerCase();
   if (!/^[0-9a-f]{40}$/.test(infoHash)) return null; // a direct link, not a torrent
@@ -135,40 +159,61 @@ export function parseStream(raw: unknown): MovieTorrent | null {
     quality: qualityOf(label),
     tags: label ? [label.replace(/^4k\b/i, "4K")] : [],
     langs: [...new Set(notes.flatMap((n) => LANGS[n] ?? []))],
-    multi: at > 1,
+    multi: at > 1 && !namesOneEpisode(name, videoId),
   };
 }
 
 // ---- what the endpoints ask for ----
-export async function popular(skip: number): Promise<Movie[]> {
-  return parseMovies(await getJson(`${CINEMETA}/catalog/movie/top${skip ? `/skip=${skip}` : ""}.json`));
+export async function popular(kind: Kind, skip: number): Promise<Title[]> {
+  const page = skip ? `/skip=${skip}` : "";
+  return parseTitles(await getJson(
+    kind === "anime" ? `${KITSU}/catalog/anime/kitsu-anime-popular${page}.json` : `${CINEMETA}/catalog/${kind}/top${page}.json`));
 }
 
-export async function searchMovies(q: string): Promise<Movie[]> {
-  return parseMovies(await getJson(`${CINEMETA}/catalog/movie/top/search=${encodeURIComponent(q)}.json`));
+export async function searchTitles(kind: Kind, q: string): Promise<Title[]> {
+  const search = `search=${encodeURIComponent(q)}.json`;
+  return parseTitles(await getJson(
+    kind === "anime" ? `${KITSU}/catalog/anime/kitsu-anime-list/${search}` : `${CINEMETA}/catalog/${kind}/top/${search}`));
 }
 
-export async function mostSeeded(period: string, skip: number): Promise<Movie[]> {
+const SEEDED: Record<Kind, string> = { movie: "movie/top-movies", series: "series/top-series", anime: "anime/top-anime" };
+export async function mostSeeded(kind: Kind, period: string, skip: number): Promise<Title[]> {
   const extra = `genre=${encodeURIComponent(PERIODS[period]!)}${skip ? `&skip=${skip}` : ""}`;
-  return parseMovies(await getJson(`${TORRENT_CATALOGS}/catalog/movie/top-movies/${extra}.json`));
+  return parseTitles(await getJson(`${TORRENT_CATALOGS}/catalog/${SEEDED[kind]}/${extra}.json`));
 }
 
-export async function movieDetail(id: string): Promise<MovieDetail | null> {
-  const meta = (await getJson(`${CINEMETA}/meta/movie/${id}.json`)).meta as Record<string, unknown> | undefined;
-  const m = parseMovie(meta);
-  if (!m) return null;
+export function parseEpisodes(raw: unknown): Episode[] {
+  return list(raw)
+    .flatMap((x) => {
+      const v = (x ?? {}) as Record<string, unknown>;
+      const id = text(v.id);
+      const season = Number(v.season ?? 1);
+      const number = Number(v.episode ?? v.number);
+      if (!VIDEO_ID.test(id) || !/:\d+:\d+$/.test(id) || !Number.isInteger(season) || !Number.isInteger(number)) return [];
+      return [{ id, season, number, name: text(v.title) || text(v.name), released: text(v.released) || text(v.firstAired) }];
+    })
+    .sort((a, b) => (a.season || Infinity) - (b.season || Infinity) || a.number - b.number); // specials (season 0) last
+}
+
+export async function titleDetail(kind: Kind, id: string): Promise<TitleDetail | null> {
+  const base = kind === "anime" ? KITSU : CINEMETA;
+  const meta = (await getJson(`${base}/meta/${kind}/${id}.json`)).meta as Record<string, unknown> | undefined;
+  const t = parseTitle(meta);
+  if (!t) return null;
   return {
-    ...m,
+    ...t,
     runtime: text(meta!.runtime),
     genres: list(meta!.genres ?? meta!.genre).map(text).filter(Boolean),
     description: text(meta!.description),
+    episodes: kind === "movie" ? [] : parseEpisodes(meta!.videos),
   };
 }
 
-export async function movieTorrents(id: string): Promise<MovieTorrent[]> {
+export async function torrentsOf(kind: Kind, videoId: string): Promise<CatalogTorrent[]> {
+  const type = kind === "movie" ? "movie" : "series";
   const seen = new Set<string>();
-  return list((await getJson(`${TORRENTIO}/stream/movie/${id}.json`)).streams).flatMap((raw) => {
-    const t = parseStream(raw);
+  return list((await getJson(`${TORRENTIO}/stream/${type}/${videoId}.json`)).streams).flatMap((raw) => {
+    const t = parseStream(raw, videoId);
     if (!t || seen.has(t.infoHash)) return [];
     seen.add(t.infoHash);
     return [t];

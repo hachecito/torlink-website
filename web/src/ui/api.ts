@@ -1,4 +1,4 @@
-import type { Movie, MovieDetail, MovieTorrent } from "../lib/movies";
+import type { CatalogTorrent, Kind, Title, TitleDetail } from "../lib/catalog";
 
 export type Result = {
   infoHash: string;
@@ -54,15 +54,17 @@ export const addApi = (magnet: string) => post("/api/add", { magnet }) as Promis
 export const controlApi = (id: string, action: string) => post("/api/control", { id, action });
 export const downloadsApi = () => call<{ downloads: Item[]; seeds: Seed[] }>("/api/downloads");
 
-// ---- the movie catalogue ----
-export type { Movie, MovieDetail, MovieTorrent } from "../lib/movies";
-export type MovieList = "popular" | "seeded";
+// ---- the catalogue ----
+export type { CatalogTorrent, Episode, Kind, Title, TitleDetail } from "../lib/catalog";
+export type CatalogList = "popular" | "seeded";
 export type Period = "yesterday" | "week" | "lastweek" | "month" | "lastmonth";
-export type MovieDoc = { movie: MovieDetail | null; torrents: MovieTorrent[] | null };
-export const moviesApi = (o: { q: string; list: MovieList; period: Period; skip: number }, signal: AbortSignal) =>
-  call<{ movies: Movie[] }>(
-    "/api/movies?" + new URLSearchParams(o.q ? { q: o.q } : { list: o.list, period: o.period, skip: String(o.skip) }), { signal });
-export const movieApi = (id: string, signal: AbortSignal) => call<MovieDoc>(`/api/movies/${id}`, { signal });
+type Ask = { kind: Kind; q: string; list: CatalogList; period: Period; skip: number };
+export const catalogApi = ({ kind, q, list, period, skip }: Ask, signal: AbortSignal) =>
+  call<{ titles: Title[] }>("/api/catalog?" + new URLSearchParams(q ? { kind, q } : { kind, list, period, skip: String(skip) }), { signal });
+export const titleApi = (kind: Kind, id: string, signal: AbortSignal) =>
+  call<{ title: TitleDetail }>("/api/catalog/item?" + new URLSearchParams({ kind, id }), { signal });
+export const torrentsApi = (kind: Kind, video: string, signal: AbortSignal) =>
+  call<{ torrents: CatalogTorrent[] }>("/api/catalog/torrents?" + new URLSearchParams({ kind, video }), { signal });
 
 export const filePath = (segs: string[]) => "/api/files/" + segs.map(encodeURIComponent).join("/");
 export const zipPath = (segs: string[]) => "/api/zip/" + segs.map(encodeURIComponent).join("/");
