@@ -1,4 +1,5 @@
 import type { CatalogTorrent, Kind, Title, TitleDetail } from "../lib/catalog";
+import type { Subtitle } from "../lib/subtitles";
 
 export type Result = {
   infoHash: string;
@@ -67,6 +68,11 @@ export const titleApi = (kind: Kind, id: string, signal: AbortSignal) =>
   call<{ title: TitleDetail }>("/api/catalog/item?" + new URLSearchParams({ kind, id }), { signal });
 export const torrentsApi = (kind: Kind, video: string, signal: AbortSignal) =>
   call<{ torrents: CatalogTorrent[] }>("/api/catalog/torrents?" + new URLSearchParams({ kind, video }), { signal });
+
+export type { Subtitle } from "../lib/subtitles";
+export const subtitlesApi = (kind: Kind, video: string, signal: AbortSignal) =>
+  call<{ subtitles: Subtitle[] }>("/api/catalog/subtitles?" + new URLSearchParams({ kind, video }), { signal });
+export const subtitlePath = (s: Subtitle) => "/api/catalog/subtitles/file?" + new URLSearchParams({ file: s.file, name: s.name });
 
 export const filePath = (segs: string[]) => "/api/files/" + segs.map(encodeURIComponent).join("/");
 export const zipPath = (segs: string[]) => "/api/zip/" + segs.map(encodeURIComponent).join("/");

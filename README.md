@@ -40,8 +40,9 @@ Interfaz web para [torlink](https://github.com/baairon/torlink): busca torrents,
 - Series y anime van por temporadas y capítulos, con botones para pasar al anterior o al siguiente.
 - Los torrents de cada película o capítulo se filtran por calidad (4K, 1080p, 720p) e idioma, y se ordenan por seeds o tamaño. El idioma elegido se recuerda para el siguiente título.
 - Los capítulos sueltos van separados de los packs. De un pack puedes descargar todo o **solo el capítulo** (en ese caso no se comparte al terminar).
+- Pestaña **Subtítulos** en cada película o capítulo: los de OpenSubtitles, por idioma (español de entrada), para descargarlos en `.srt` a tu ordenador.
 
-Las listas y las fichas vienen de Cinemeta, Kitsu y Torrent Catalogs, y los torrents, de Torrentio. Son addons públicos de Stremio: no hace falta cuenta ni clave.
+Las listas y las fichas vienen de Cinemeta, Kitsu y Torrent Catalogs; los torrents, de Torrentio, y los subtítulos, de OpenSubtitles. Son addons públicos de Stremio: no hace falta cuenta ni clave.
 
 ## Cómo está montado
 

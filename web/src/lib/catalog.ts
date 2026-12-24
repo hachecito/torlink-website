@@ -9,7 +9,7 @@ import { buildMagnet } from "../../../src/sources/magnet";
 const CINEMETA = "https://v3-cinemeta.strem.io";
 const TORRENT_CATALOGS = "https://torrent-catalogs.strem.fun";
 const TORRENTIO = "https://torrentio.strem.fun";
-const KITSU = "https://anime-kitsu.strem.fun";
+export const KITSU = "https://anime-kitsu.strem.fun";
 
 export type Kind = "movie" | "series" | "anime";
 export const isKind = (v: unknown): v is Kind => v === "movie" || v === "series" || v === "anime";
@@ -53,7 +53,7 @@ const TTL_MS = 10 * 60_000;
 const MAX_KEPT = 200;
 const kept = new Map<string, { at: number; data: unknown }>();
 
-async function getJson(url: string): Promise<Record<string, unknown>> {
+export async function getJson(url: string): Promise<Record<string, unknown>> {
   const hit = kept.get(url);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.data as Record<string, unknown>;
   const r = await fetch(url, { signal: AbortSignal.timeout(12_000), headers: { Accept: "application/json" } });
@@ -67,9 +67,9 @@ async function getJson(url: string): Promise<Record<string, unknown>> {
 
 // ---- parsing: every field comes from a third party, so nothing is trusted to be there ----
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'" };
-const text = (v: unknown): string =>
+export const text = (v: unknown): string =>
   typeof v === "string" ? v.replace(/&(amp|lt|gt|quot|apos|#39);/g, (_, n: string) => ENTITIES[n]!).trim() : "";
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+export const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 const picture = (v: unknown): string => (text(v).startsWith("https://") ? text(v) : "");
 

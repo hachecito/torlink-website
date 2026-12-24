@@ -4,6 +4,7 @@ import { Button } from "./Button";
 import { Icon } from "./Icons";
 import { Select } from "./Select";
 import { plainClick, routeUrl, type Route } from "./route";
+import { Subtitles } from "./Subtitles";
 import { Torrents } from "./Torrents";
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : "error desconocido");
@@ -54,6 +55,7 @@ export function TitleView({ route, go, adding, onAdd }: Props) {
   const [full, setFull] = useState(false);
   const [noBanner, setNoBanner] = useState(false);
   const [noLogo, setNoLogo] = useState(false);
+  const [subs, setSubs] = useState(false);
   const [groupKey, setGroupKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -151,7 +153,17 @@ export function TitleView({ route, go, adding, onAdd }: Props) {
         </>
       )}
 
-      {video && <Torrents kind={kind} video={video} episodic={ep !== null} adding={adding} onAdd={onAdd} />}
+      {video && (
+        <>
+          <div className="tabs" role="group" aria-label="Qué buscar">
+            <button type="button" className={subs ? "" : "on"} aria-pressed={!subs} onClick={() => setSubs(false)}>Torrents</button>
+            <button type="button" className={subs ? "on" : ""} aria-pressed={subs} onClick={() => setSubs(true)}>Subtítulos</button>
+          </div>
+          {/* The torrents stay in place, so coming back keeps their filters. */}
+          <div hidden={subs}><Torrents kind={kind} video={video} episodic={ep !== null} adding={adding} onAdd={onAdd} /></div>
+          {subs && <Subtitles kind={kind} video={video} />}
+        </>
+      )}
     </article>
   );
 }
