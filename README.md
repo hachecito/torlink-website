@@ -25,13 +25,23 @@ Interfaz web para [torlink](https://github.com/baairon/torlink): busca torrents,
 - Explora sin escribir: bajo el título de inicio eliges **Top 100**, **Últimas 48 h** o **Recientes** y ves lo que hay en la categoría seleccionada (listas de The Pirate Bay; Anime muestra lo último de sus fuentes). Si escribes y pulsas Enter, es una búsqueda normal.
 - Chip **Ocultar sin seeds**, activo por defecto, que nunca oculta las fuentes que no publican seeds (como FitGirl).
 - El logo y el nombre llevan siempre al inicio y limpian la búsqueda.
-- Dos servicios, a elegir arriba: **Torrents** (las fuentes de siempre) y **Catálogo**, con películas, series y anime. Las listas y la búsqueda por título son de Cinemeta, Kitsu y Torrent Catalogs, y los torrents de cada película o capítulo, de Torrentio (addons públicos de Stremio), con filtros de calidad e idioma. En series y anime separa los capítulos sueltos de los packs, y de un pack se puede descargar entero o solo el capítulo (ese no se comparte al terminar).
+- Dos servicios, a elegir arriba: **Torrents** (las fuentes de siempre) y **Catálogo** (películas, series y anime, ver abajo).
 - Busca en varias fuentes a la vez y permite ordenar por seeds, tamaño, fecha, nombre o fuente, y filtrar al instante.
 - Descarga en el servidor (tu PC o un VPS), con progreso en vivo, pausa, reanudación y cancelación. Si prefieres no pasar por el servidor, el botón **En mi PC** de cada resultado abre el enlace magnet en el programa de torrents de tu ordenador.
 - Entrega los archivos terminados por HTTP con soporte de `Range`, así que puedes reproducirlos o descargarlos desde el navegador.
 - Descarga una carpeta completa como un único `.zip` (sin comprimir, con tamaño total conocido y soporte para más de 4 GB), o un archivo suelto.
 - El borrado es siempre manual, con opción de deshacer durante unos segundos.
 - Un solo usuario: contraseña, cookie de sesión firmada y límite de intentos de acceso.
+
+### Catálogo de películas, series y anime
+
+- Explora los títulos populares o los más sembrados (de ayer, de esta semana, de este mes…), o busca por título.
+- Cada ficha muestra la imagen de fondo y el logo del título, con año, duración, nota, géneros y sinopsis. Si no hay logo, sale la portada.
+- Series y anime van por temporadas y capítulos, con botones para pasar al anterior o al siguiente.
+- Los torrents de cada película o capítulo se filtran por calidad (4K, 1080p, 720p) e idioma, y se ordenan por seeds o tamaño. El idioma elegido se recuerda para el siguiente título.
+- Los capítulos sueltos van separados de los packs. De un pack puedes descargar todo o **solo el capítulo** (en ese caso no se comparte al terminar).
+
+Las listas y las fichas vienen de Cinemeta, Kitsu y Torrent Catalogs, y los torrents, de Torrentio. Son addons públicos de Stremio: no hace falta cuenta ni clave.
 
 ## Cómo está montado
 
